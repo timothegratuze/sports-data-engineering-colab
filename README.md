@@ -42,6 +42,8 @@ Source (Mode Démo ou Export Strava / COROS)
 Ce dépôt ne contient **aucune donnée personnelle**.  
 Le fichier `.gitignore` bloque automatiquement les exports `.zip`, `.csv`, `.fit`, `.gpx`, `.parquet` et `.db`. Chacun peut tester les notebooks avec le générateur synthétique intégré, ou charger son propre export localement dans Colab sans jamais l'envoyer sur Git.
 
+> **Tu as une montre COROS ?** Consulte le [tutoriel d'extraction COROS (Activités + Sommeil / HRV)](./02_multisource_training_wellness_sql/README.md#tutoriel--r%C3%A9cup%C3%A9rer-toutes-ses-donn%C3%A9es-coros-activit%C3%A9s--sommeil--hrv) pour récupérer automatiquement tes données en local et les analyser dans le Projet 02.
+
 ---
 
 ## Comment exécuter ou contribuer
