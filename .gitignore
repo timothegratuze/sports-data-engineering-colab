@@ -1,0 +1,24 @@
+# Exports personnels & données brutes (ne jamais committer sur Git !)
+*.zip
+*.fit
+*.gpx
+*.tcx
+activities.csv
+data/
+output/
+
+# Artefacts générés & bases locales
+*.db
+*.sqlite
+*.parquet
+*.csv
+*.png
+
+# Environnements & caches Python / Jupyter
+.ipynb_checkpoints/
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.DS_Store
+Thumbs.db
