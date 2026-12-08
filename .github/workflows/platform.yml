@@ -1,0 +1,134 @@
+name: Plateforme (projet 05)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "05_endurance_data_platform/**"
+      - "src/**"
+      - "pyproject.toml"
+      - ".dockerignore"
+      - ".github/workflows/platform.yml"
+  pull_request:
+    paths:
+      - "05_endurance_data_platform/**"
+      - "src/**"
+      - "pyproject.toml"
+      - ".dockerignore"
+      - ".github/workflows/platform.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: platform-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: 05_endurance_data_platform
+
+jobs:
+  pipeline:
+    name: Lint, tests et pipeline démo
+    runs-on: ubuntu-latest
+    env:
+      # La CI et le site public ne tournent JAMAIS sur des données personnelles
+      SOURCE_MODE: demo
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: |
+            pyproject.toml
+            05_endurance_data_platform/pyproject.toml
+      - name: Installer sportsde et le pipeline
+        run: pip install -e .. -e ".[dev]"
+      - name: Lint SQL (sqlfluff)
+        run: sqlfluff lint dbt/models dbt/tests
+      - name: Manifest dbt
+        working-directory: 05_endurance_data_platform/dbt
+        run: dbt parse --profiles-dir .
+      - name: Tests unitaires (pytest)
+        run: pytest -v -m "not integration"
+      - name: Pipeline complet (job Dagster en mode démo)
+        run: |
+          export DAGSTER_HOME="$RUNNER_TEMP/dagster_home"
+          mkdir -p "$DAGSTER_HOME"
+          dagster job execute -m endurance_pipeline.definitions -j endurance_pipeline
+      - name: Garde-fou vie privée (marts issus du mode démo uniquement)
+        run: |
+          python - <<'EOF'
+          import duckdb
+          con = duckdb.connect("data/marts/endurance.duckdb", read_only=True)
+          sources = {r[0] for r in con.execute(
+              "SELECT DISTINCT source_system FROM fct_activities "
+              "UNION SELECT DISTINCT source_system FROM fct_wellness_daily").fetchall()}
+          assert sources == {"demo"}, f"Données non démo détectées : {sources}"
+          print("Marts 100 % démo :", sources)
+          EOF
+      - name: Documentation dbt
+        working-directory: 05_endurance_data_platform/dbt
+        run: dbt docs generate --profiles-dir .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dashboard-inputs
+          retention-days: 7
+          path: |
+            05_endurance_data_platform/data/marts/endurance.duckdb
+            05_endurance_data_platform/dbt/target/index.html
+            05_endurance_data_platform/dbt/target/manifest.json
+            05_endurance_data_platform/dbt/target/catalog.json
+
+  docker:
+    name: Image Docker (build + run du pipeline)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Valider docker-compose.yml
+        run: docker compose config --quiet
+      - name: Construire l'image
+        working-directory: .
+        run: docker build -f 05_endurance_data_platform/Dockerfile -t endurance-platform:ci .
+      - name: Charger les Definitions Dagster dans l'image
+        run: docker run --rm endurance-platform:ci dagster definitions validate -w /app/workspace.yaml
+      - name: Exécuter le pipeline démo dans le conteneur
+        run: docker run --rm endurance-platform:ci dagster job execute -m endurance_pipeline.definitions -j endurance_pipeline
+
+  pages:
+    name: Dashboard Evidence -> GitHub Pages
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: [pipeline, docker]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: dashboard-inputs
+          path: 05_endurance_data_platform
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: 05_endurance_data_platform/dashboard/package-lock.json
+      - name: Construire le site
+        working-directory: 05_endurance_data_platform/dashboard
+        run: |
+          npm ci
+          npm run sources
+          npm run build:strict
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: 05_endurance_data_platform/dashboard/build
+      - id: deploy
+        uses: actions/deploy-pages@v4
