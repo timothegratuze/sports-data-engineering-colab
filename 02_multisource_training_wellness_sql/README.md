@@ -1,12 +1,14 @@
-# Projet 02 — Modèle en Étoile Multi-Sources & Jointures SQL (Entraînement × Sommeil/HRV)
+# Projet 02 — Modèle en étoile multi-sources (entraînement × sommeil / HRV)
 
 [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/timothegratuze/sports-data-engineering-colab/blob/main/02_multisource_training_wellness_sql/02_multisource_training_wellness_sql.ipynb)
 
-Deuxième mini-projet du parcours Data Engineering : apprendre à **croiser deux sources hétérogènes** (séances d'entraînement + métriques nocturnes Sommeil / HRV / FC de repos) avec un **modèle en étoile** sans tomber dans les pièges classiques de jointure.
+Intégration de **deux sources hétérogènes** au grain différent (séances d'entraînement et métriques nocturnes sommeil / HRV / FC de repos) dans un **modèle en étoile**, sans les erreurs de jointure classiques.
+
+![Dashboard projet 02](../docs/img/p02_dashboard.png)
 
 ---
 
-## Architecture du Modèle en Étoile
+## Modèle en étoile
 
 ```text
                ┌──────────────────────┐
@@ -24,39 +26,45 @@ Deuxième mini-projet du parcours Data Engineering : apprendre à **croiser deux
 
 ---
 
-## Notions Data Engineering abordées
+## Points techniques
 
-1. **Gestion de granularité (*Grain Mismatch* & piège du *Fan-out*)** : pourquoi une jointure naïve `fact_activities JOIN fact_wellness` gonfle artificiellement les heures de sommeil les jours à 2 séances — et comment l'éviter.
-2. **Table de dimension calendrier (`dim_date`)** : créer une colonne vertébrale temporelle continue pour ne jamais perdre les jours de repos ni casser les moyennes glissantes.
-3. **Intégrité référentielle multi-tables** : assertions de clés primaires, clés étrangères et bornes physiologiques.
-4. **Jointures & Window Functions avancées en SQL (`SQLite`)** :
-   - Vue Gold `v_daily_athlete_mart` (`LEFT JOIN` + `COALESCE`).
-   - `CASE WHEN` pour croiser sommeil et fréquence cardiaque à l'effort.
-   - `LAG()` pour mesurer l'impact de la charge de la veille (J-1) sur la HRV du lendemain (J).
-   - Fenêtres glissantes 7 jours (`ROWS BETWEEN 6 PRECEDING AND CURRENT ROW`).
-   - Système d'alertes fatigue par CTE.
+1. **Grain et piège du *fan-out*** : une jointure naïve `fact_activities JOIN fact_wellness` compte deux fois la même nuit les jours à deux séances. Le notebook démontre l'erreur puis la corrige.
+2. **Dimension calendrier `dim_date`** : colonne vertébrale temporelle continue qui conserve les jours de repos et rend les moyennes glissantes justes.
+3. **Intégrité référentielle multi-tables** : assertions sur clés primaires, clés étrangères et bornes physiologiques.
+4. **SQL (`SQLite`)** :
+   - vue Gold `v_daily_athlete_mart` (`LEFT JOIN` + `COALESCE`) ;
+   - `CASE WHEN` pour croiser sommeil et fréquence cardiaque à l'effort ;
+   - `LAG()` pour mesurer l'effet de la charge de la veille (J-1) sur la HRV du lendemain (J) ;
+   - fenêtres glissantes 7 jours (`ROWS BETWEEN 6 PRECEDING AND CURRENT ROW`) ;
+   - alertes fatigue par CTE.
+
+## Résultats (mode démo)
+
+- 180 jours continus, 149 séances (dont 14 jours multi-séances), 10 nuits manquantes gérées.
+- 43 jours d'alerte fatigue détectés.
+- HRV moyenne d'environ 68 ms après un jour de repos contre environ 56 ms après une grosse charge.
 
 ---
 
-## Deux modes d'exécution
+## Modes d'exécution
 
-- **Mode Démo (`MODE = "demo"`, par défaut)** : génère deux exports synthétiques réalistes sur 180 jours (avec jours multi-séances, nuits manquantes et corrélations physiologiques réalistes).
-- **Mode Personnel (`MODE = "custom_csv"`)** : compatible avec un export Strava `activities.csv` et un export bien-être (Runalyze, Intervals.icu ou export COROS via le tutoriel ci-dessous).
+- **Démo (`MODE = "demo"`, par défaut)** : génère deux exports synthétiques sur 180 jours (jours multi-séances, nuits manquantes, corrélations physiologiques réalistes).
+- **Données réelles (`MODE = "custom_csv"`)** : un export Strava `activities.csv` et un export bien-être (Runalyze, Intervals.icu ou export COROS, voir ci-dessous).
 
 ---
 
-## Tutoriel : Récupérer toutes ses données COROS (Activités + Sommeil / HRV)
+## Ingestion des données COROS réelles (activités + sommeil / HRV)
 
-COROS ne propose pas encore d'export CSV libre-service pour le sommeil, la VFC (HRV) et la FC de repos. Pour extraire l'ensemble de ton historique automatiquement en local, on peut s'appuyer sur l'outil open source communautaire [`cygnusb/coros-mcp`](https://github.com/cygnusb/coros-mcp) puis convertir son cache SQLite avec le script [`export_coros_to_csv.py`](./export_coros_to_csv.py) fourni dans ce projet.
+COROS ne propose pas d'export CSV en libre-service pour le sommeil, la VFC (HRV) et la FC de repos. L'extraction de l'historique complet s'appuie sur l'outil open source communautaire [`cygnusb/coros-mcp`](https://github.com/cygnusb/coros-mcp), dont le cache SQLite est converti en CSV par le script [`export_coros_to_csv.py`](./export_coros_to_csv.py) de ce projet.
 
-> **Sécurité & vie privée**
-> - Cet outil utilise l'**API non officielle** du COROS Training Hub.
-> - Tes jetons d'authentification sont stockés localement dans le coffre-fort de ton système (*keyring* Windows/macOS).
-> - **Ne committe jamais** tes exports CSV, ta base `cache.db`, ni aucun identifiant/fichier `.env` sur Git ou dans un notebook Google Colab public.
+> **Sécurité et vie privée**
+> - L'outil utilise l'**API non officielle** du COROS Training Hub.
+> - Les jetons d'authentification sont stockés localement dans le coffre-fort du système (*keyring* Windows / macOS).
+> - Ne jamais committer les exports CSV, la base `cache.db` ni aucun identifiant ou fichier `.env`, que ce soit sur Git ou dans un notebook Colab public.
 
-### Étape 1 — Installer `coros-mcp` (en dehors de ce dépôt Git)
+### 1. Installer `coros-mcp` (hors de ce dépôt)
 
-Ouvre un terminal dans un dossier séparé (ex. `tools/` à côté du dépôt) :
+Dans un dossier séparé (par exemple `tools/` à côté du dépôt) :
 
 **Windows (PowerShell) :**
 ```powershell
@@ -79,40 +87,39 @@ source .venv/bin/activate
 pip install -e .
 ```
 
-### Étape 2 — Se connecter à son compte COROS
+### 2. S'authentifier sur le compte COROS
 
 ```bash
 coros-mcp auth
 ```
-Saisis ton **email**, ton **mot de passe** COROS et ta **région** (`eu` pour l'Europe, `us`, `asia`).
+La commande demande l'**email**, le **mot de passe** COROS et la **région** (`eu`, `us` ou `asia`).
 
-> **Bon à savoir :** `coros-mcp auth` récupère à la fois le token Web (activités, HRV, FC de repos, charge) et le token Mobile (phases de sommeil). La connexion mobile peut déconnecter l'application COROS sur ton téléphone (il suffit de t'y reconnecter ensuite). Si tu veux éviter cela dans un premier temps, utilise `coros-mcp auth-web` (le token mobile sera demandé automatiquement lors du premier appel sommeil).
+> `coros-mcp auth` récupère le token Web (activités, HRV, FC de repos, charge) et le token Mobile (phases de sommeil). La connexion mobile peut déconnecter l'application COROS du téléphone ; il suffit de s'y reconnecter. Pour l'éviter, `coros-mcp auth-web` ne récupère que le token Web (le token mobile est alors demandé au premier appel sommeil).
 
-### Étape 3 — Synchroniser tout l'historique dans le cache SQLite local
+### 3. Synchroniser l'historique dans le cache SQLite local
 
 ```bash
-# Synchronise les 2 dernières années par défaut, ou précise une date de début (YYYYMMDD)
+# 2 dernières années par défaut, ou date de début explicite (YYYYMMDD)
 coros-mcp sync --from 20240101
 
 # Vérifier les données stockées dans ~/.config/coros-mcp/cache.db
 coros-mcp cache-status
 ```
 
-### Étape 4 — Convertir le cache SQLite en CSV pour le Projet 02
+### 4. Convertir le cache SQLite en CSV
 
-Depuis la racine du dépôt `sports-data-engineering-colab`, lance le pont SQLite → CSV (qui écrit dans `../data/coros`, en dehors du dépôt Git) :
+Depuis la racine du dépôt, le script écrit dans `../data/coros`, hors du dépôt Git :
 
 ```bash
 python 02_multisource_training_wellness_sql/export_coros_to_csv.py --out ../data/coros
 ```
 
-Tu obtiens deux fichiers prêts à l'emploi :
-- `activities.csv` (séances, distance, dénivelé, durée, FC moyenne)
-- `wellness.csv` (heures de sommeil, sommeil profond, HRV nocturne, FC de repos, score sommeil)
+Fichiers produits :
+- `activities.csv` (séances, distance, dénivelé, durée, FC moyenne) ;
+- `wellness.csv` (heures de sommeil, sommeil profond, HRV nocturne, FC de repos, score sommeil).
 
-### Étape 5 — Analyser dans Google Colab
+### 5. Exécuter le notebook sur ces données
 
-1. Ouvre le notebook via le badge **Open in Colab** en haut de cette page.
-2. Dans la cellule de configuration, passe `MODE = "custom_csv"`.
-3. Exécute le notebook : Colab te proposera d'importer `activities.csv` et `wellness.csv` dans ta session temporaire (tes données restent privées et disparaissent à la fermeture de la session).
-
+1. Ouvrir le notebook via le badge **Open in Colab** en haut de cette page.
+2. Dans la cellule de configuration, passer `MODE = "custom_csv"`.
+3. Exécuter le notebook : Colab propose d'importer `activities.csv` et `wellness.csv` dans la session temporaire (les données disparaissent à la fermeture de la session).

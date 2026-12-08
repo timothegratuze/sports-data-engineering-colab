@@ -92,15 +92,15 @@ Les notebooks sont committés **avec leurs sorties** (exécution en mode démo) 
 
 ## Confidentialité (privacy by design)
 
-Ce dépôt ne contient **aucune donnée personnelle**. Le `.gitignore` bloque les exports (`.zip`, `.csv`, `.fit`, `.gpx`, `.parquet`, `.db`). Les notebooks tournent sur des données synthétiques, ou sur tes propres exports chargés localement dans la session Colab, sans jamais passer par Git.
+Ce dépôt ne contient **aucune donnée personnelle**. Le `.gitignore` bloque les exports (`.zip`, `.csv`, `.fit`, `.gpx`, `.parquet`, `.db`). Les notebooks tournent sur des données synthétiques, ou sur des exports personnels chargés localement dans la session Colab, sans jamais passer par Git.
 
-> **Tu as une montre COROS ?** Consulte le [tutoriel d'extraction COROS (activités + sommeil / HRV)](./02_multisource_training_wellness_sql/README.md#tutoriel--r%C3%A9cup%C3%A9rer-toutes-ses-donn%C3%A9es-coros-activit%C3%A9s--sommeil--hrv).
+> **Données COROS réelles** : la procédure d'extraction (activités + sommeil / HRV) est décrite dans le [projet 02](./02_multisource_training_wellness_sql/README.md#ingestion-des-donn%C3%A9es-coros-r%C3%A9elles-activit%C3%A9s--sommeil--hrv).
 
 ---
 
 ## Exécution
 
-- **Sans installation** : clique sur un badge *Open in Colab* ci-dessus.
+- **Sans installation** : badge *Open in Colab* de chaque projet ci-dessus.
 - **En local** :
   ```bash
   git clone https://github.com/timothegratuze/sports-data-engineering-colab.git
