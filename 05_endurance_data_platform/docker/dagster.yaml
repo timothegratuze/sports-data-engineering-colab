@@ -1,0 +1,13 @@
+# Instance Dagster des conteneurs : stockage SQLite sur un volume partagé par le webserver et le daemon.
+storage:
+  sqlite:
+    base_dir: /opt/dagster/storage
+
+# Runs mis en file et lancés un par un par le daemon :
+# DuckDB n'accepte qu'un processus écrivain sur le fichier warehouse.
+concurrency:
+  runs:
+    max_concurrent_runs: 1
+
+telemetry:
+  enabled: false

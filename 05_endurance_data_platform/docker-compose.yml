@@ -1,0 +1,59 @@
+# Plateforme locale : UI Dagster sur http://localhost:3000 (+ dashboard Evidence sur :3001 avec --profile dashboard)
+#   docker compose up --build
+#   docker compose --profile dashboard up --build
+name: endurance-platform
+
+x-pipeline: &pipeline
+  build:
+    context: ..
+    dockerfile: 05_endurance_data_platform/Dockerfile
+  image: endurance-platform:local
+  environment:
+    SOURCE_MODE: ${SOURCE_MODE:-demo}
+    # Mode strava_csv : déposer activities.csv (et wellness.csv) dans ./data/inbox
+    STRAVA_CSV_PATH: /data/inbox/activities.csv
+    WELLNESS_CSV_PATH: /data/inbox/wellness.csv
+    # Mode coros : cache coros-mcp monté en lecture seule
+    COROS_DB_PATH: /coros/cache.db
+  volumes:
+    - ./data:/data
+    - dagster-storage:/opt/dagster/storage
+    - ${COROS_CACHE_DIR:-./data/coros-cache}:/coros:ro
+  restart: unless-stopped
+
+services:
+  dagster-webserver:
+    <<: *pipeline
+    command: ["dagster-webserver", "-h", "0.0.0.0", "-p", "3000", "-w", "/app/workspace.yaml"]
+    ports:
+      - "3000:3000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:3000/server_info')"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+
+  dagster-daemon:
+    <<: *pipeline
+    command: ["dagster-daemon", "run", "-w", "/app/workspace.yaml"]
+    depends_on:
+      dagster-webserver:
+        condition: service_healthy
+
+  dashboard:
+    profiles: ["dashboard"]
+    image: node:24-slim
+    working_dir: /dashboard
+    command: ["sh", "-c", "npm ci && npm run sources && npm run dev -- --host 0.0.0.0 --port 3001"]
+    environment:
+      MARTS_DIR: /data/marts
+    volumes:
+      - ./dashboard:/dashboard
+      - dashboard-node-modules:/dashboard/node_modules
+      - ./data/marts:/data/marts:ro
+    ports:
+      - "3001:3001"
+
+volumes:
+  dagster-storage:
+  dashboard-node-modules:
