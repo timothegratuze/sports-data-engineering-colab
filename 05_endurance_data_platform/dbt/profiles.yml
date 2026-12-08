@@ -1,0 +1,8 @@
+endurance:
+  target: dev
+  outputs:
+    dev:
+      type: duckdb
+      # Chemin du warehouse : fourni par Dagster / Docker (DUCKDB_PATH), sinon data/ du projet 05
+      path: "{{ env_var('DUCKDB_PATH', '../data/warehouse.duckdb') }}"
+      threads: 4

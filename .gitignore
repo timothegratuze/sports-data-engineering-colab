@@ -10,6 +10,9 @@ output/
 # Artefacts générés & bases locales
 *.db
 *.sqlite
+*.duckdb
+*.duckdb.tmp
+*.duckdb.wal
 *.parquet
 *.csv
 *.png
@@ -31,3 +34,16 @@ Thumbs.db
 .pytest_cache/
 build/
 dist/
+
+# Projet 05 : référentiels dbt versionnés, artefacts locaux ignorés
+!05_endurance_data_platform/dbt/seeds/*.csv
+05_endurance_data_platform/dbt/target/
+05_endurance_data_platform/dbt/logs/
+05_endurance_data_platform/dbt/.user.yml
+05_endurance_data_platform/dagster_home/*
+!05_endurance_data_platform/dagster_home/dagster.yaml
+**/node_modules/
+05_endurance_data_platform/dashboard/.evidence/
+05_endurance_data_platform/dashboard/build/
+05_endurance_data_platform/dashboard/static/dbt/
+.env

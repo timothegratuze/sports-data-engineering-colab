@@ -1,0 +1,69 @@
+version: 2
+
+models:
+  - name: stg_activities
+    description: >
+      Activités nettoyées : types forcés, doublons d'ID supprimés (le dernier instantané gagne),
+      séances vides écartées, FC aberrante neutralisée, sport normalisé via le seed sport_mapping
+      (une course à pied nommée « trail » est classée Trail).
+    columns:
+      - name: activity_id
+        data_tests: [unique, not_null]
+      - name: activity_date
+        data_tests: [not_null]
+      - name: sport_type
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [Running, Trail, Cycling, Other]
+      - name: distance_km
+        data_tests:
+          - value_between:
+              arguments: {min_value: 0.01, max_value: 400}
+      - name: avg_hr
+        data_tests:
+          - value_between:
+              arguments: {min_value: 40, max_value: 220}
+
+  - name: stg_wellness
+    description: Une nuit par date ; valeurs hors bornes physiologiques mises à NULL.
+    columns:
+      - name: date_day
+        data_tests: [unique, not_null]
+      - name: sleep_hours
+        data_tests:
+          - value_between:
+              arguments: {min_value: 2, max_value: 14}
+      - name: hrv_ms
+        data_tests:
+          - value_between:
+              arguments: {min_value: 15, max_value: 160}
+      - name: resting_hr
+        data_tests:
+          - value_between:
+              arguments: {min_value: 32, max_value: 100}
+
+unit_tests:
+  - name: stg_activities_dedoublonne_classe_et_filtre
+    description: >
+      Le doublon d'ID garde la 1re ligne de l'instantané, « Course à pied » nommée trail devient Trail,
+      un libellé inconnu devient Other, la séance à 0 km est écartée et la FC de 250 bpm devient NULL.
+    model: stg_activities
+    given:
+      - input: source('raw', 'activities')
+        rows:
+          - {activity_id: "1", activity_ts: "2026-03-01 07:00:00", activity_name: "Footing", activity_type: "Course à pied", moving_time_s: 3600, elapsed_time_s: 3700, distance_km: 10.0, elevation_gain_m: 50, avg_hr: 150, source_system: demo, _row_number: 1, _ingested_at: "2026-03-02 00:00:00"}
+          - {activity_id: "1", activity_ts: "2026-03-01 07:00:00", activity_name: "Footing (doublon)", activity_type: "Course à pied", moving_time_s: 3600, elapsed_time_s: 3700, distance_km: 10.0, elevation_gain_m: 50, avg_hr: 150, source_system: demo, _row_number: 2, _ingested_at: "2026-03-02 00:00:00"}
+          - {activity_id: "2", activity_ts: "2026-03-02 07:00:00", activity_name: "Sortie Trail crêtes", activity_type: "Course à pied", moving_time_s: 5400, elapsed_time_s: 5500, distance_km: 15.0, elevation_gain_m: 800, avg_hr: 250, source_system: demo, _row_number: 3, _ingested_at: "2026-03-02 00:00:00"}
+          - {activity_id: "3", activity_ts: "2026-03-03 07:00:00", activity_name: "Natation", activity_type: "Swim", moving_time_s: 1800, elapsed_time_s: 1900, distance_km: 2.0, elevation_gain_m: null, avg_hr: 130, source_system: demo, _row_number: 4, _ingested_at: "2026-03-02 00:00:00"}
+          - {activity_id: "4", activity_ts: "2026-03-04 07:00:00", activity_name: "Erreur montre", activity_type: "Run", moving_time_s: 60, elapsed_time_s: 60, distance_km: 0.0, elevation_gain_m: 0, avg_hr: 100, source_system: demo, _row_number: 5, _ingested_at: "2026-03-02 00:00:00"}
+      - input: ref('sport_mapping')
+        rows:
+          - {activity_type_raw: "course à pied", sport_type: Running}
+          - {activity_type_raw: "run", sport_type: Running}
+    expect:
+      rows:
+        - {activity_id: "1", activity_name: "Footing", sport_type: Running, km_effort: 10.5, avg_hr: 150}
+        - {activity_id: "2", activity_name: "Sortie Trail crêtes", sport_type: Trail, km_effort: 23.0, avg_hr: null}
+        - {activity_id: "3", activity_name: "Natation", sport_type: Other, km_effort: 2.0, avg_hr: 130}

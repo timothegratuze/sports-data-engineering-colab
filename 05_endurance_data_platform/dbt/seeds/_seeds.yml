@@ -1,0 +1,20 @@
+version: 2
+
+seeds:
+  - name: sport_mapping
+    description: >
+      Référentiel des libellés de type d'activité (exports Strava FR/EN et COROS, en minuscules)
+      vers les 4 catégories d'analyse. Tout libellé absent est classé Other.
+    config:
+      column_types:
+        activity_type_raw: varchar
+        sport_type: varchar
+    columns:
+      - name: activity_type_raw
+        data_tests: [unique, not_null]
+      - name: sport_type
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [Running, Trail, Cycling, Other]

@@ -1,0 +1,32 @@
+[sqlfluff]
+dialect = duckdb
+templater = jinja
+max_line_length = 120
+# ST06 (ordre des colonnes du select) désactivée : les colonnes suivent l'ordre métier
+exclude_rules = ST06
+
+[sqlfluff:templater:jinja]
+# Fournit des versions factices de ref(), source(), var(), config(), is_incremental()
+apply_dbt_builtins = True
+
+[sqlfluff:templater:jinja:context]
+hr_rest = 50
+hr_max = 190
+ctl_days = 42
+atl_days = 7
+
+[sqlfluff:indentation]
+indented_ctes = False
+
+[sqlfluff:rules:capitalisation.keywords]
+capitalisation_policy = lower
+
+[sqlfluff:rules:capitalisation.functions]
+extended_capitalisation_policy = lower
+
+[sqlfluff:rules:capitalisation.literals]
+capitalisation_policy = lower
+
+[sqlfluff:rules:references.keywords]
+# year_month : nom de colonne usuel, non ambigu ici
+ignore_words = year_month

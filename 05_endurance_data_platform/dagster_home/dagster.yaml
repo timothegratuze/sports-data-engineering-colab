@@ -1,0 +1,8 @@
+# Instance Dagster locale (stockage SQLite dans DAGSTER_HOME).
+# Un seul run à la fois : DuckDB n'accepte qu'un processus écrivain sur le fichier warehouse.
+concurrency:
+  runs:
+    max_concurrent_runs: 1
+
+telemetry:
+  enabled: false

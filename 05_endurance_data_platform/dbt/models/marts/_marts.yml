@@ -1,0 +1,92 @@
+version: 2
+
+models:
+  - name: dim_date
+    description: Calendrier continu (un jour par ligne) entre la première et la dernière donnée connue.
+    columns:
+      - name: date_day
+        data_tests: [unique, not_null]
+      - name: iso_week
+        data_tests: [not_null]
+
+  - name: fct_activities
+    description: Séances d'entraînement avec leur charge (grain activité). Modèle incrémental (delete+insert).
+    columns:
+      - name: activity_id
+        data_tests: [unique, not_null]
+      - name: activity_date
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_date')
+                field: date_day
+      - name: sport_type
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [Running, Trail, Cycling, Other]
+      - name: session_load
+        data_tests: [not_null]
+
+  - name: fct_wellness_daily
+    description: Nuits mesurées (sommeil, HRV, FC de repos), une par date.
+    columns:
+      - name: date_day
+        data_tests:
+          - unique
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_date')
+                field: date_day
+
+  - name: fct_daily_training_load
+    description: Performance Management Chart quotidien (CTL, ATL, TSB, ACWR) calculé en SQL récursif.
+    columns:
+      - name: date_day
+        data_tests: [unique, not_null]
+      - name: ctl
+        description: Chronic Training Load, moyenne exponentielle de la charge sur 42 jours (forme).
+        data_tests: [not_null]
+      - name: atl
+        description: Acute Training Load, moyenne exponentielle de la charge sur 7 jours (fatigue).
+        data_tests: [not_null]
+      - name: tsb
+        description: Training Stress Balance du jour = CTL - ATL de la veille (fraîcheur).
+        data_tests: [not_null]
+      - name: acwr
+        description: Acute:Chronic Workload Ratio = ATL / CTL (NULL tant que CTL < 10).
+        data_tests:
+          - value_between:
+              arguments: {min_value: 0, max_value: 5}
+      - name: acwr_zone
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [Historique insuffisant, Sous-charge, Zone optimale, Vigilance, Risque de surcharge]
+
+  - name: mart_athlete_daily
+    description: >
+      Vue quotidienne prête pour l'analyse : volume, charge, PMC, récupération, tendances glissantes 7 jours
+      et alerte fatigue. Un jour par ligne, jours de repos inclus.
+    columns:
+      - name: date_day
+        data_tests: [unique, not_null]
+      - name: sessions
+        data_tests: [not_null]
+      - name: fatigue_alert
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [HRV en baisse + grosse charge 7 j, Dette de sommeil (< 6 h)]
+
+  - name: mart_weekly_summary
+    description: Synthèse par semaine ISO (volume par sport, charge, récupération, forme en fin de semaine).
+    columns:
+      - name: iso_week
+        data_tests: [unique, not_null]
+      - name: days_in_week
+        data_tests:
+          - value_between:
+              arguments: {min_value: 1, max_value: 7}

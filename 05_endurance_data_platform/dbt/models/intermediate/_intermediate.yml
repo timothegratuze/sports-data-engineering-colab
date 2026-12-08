@@ -1,0 +1,42 @@
+version: 2
+
+models:
+  - name: int_session_load
+    description: Charge d'entraînement de chaque séance (TRIMP ou repli km-effort), base du PMC.
+    columns:
+      - name: activity_id
+        data_tests: [unique, not_null]
+      - name: session_load
+        data_tests:
+          - not_null
+          - value_between:
+              arguments: {min_value: 0.1, max_value: 1000}
+      - name: load_method
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [trimp, km_effort]
+
+unit_tests:
+  - name: int_session_load_trimp_et_repli
+    description: >
+      TRIMP quand la FC est connue (150 bpm, 60 min, FC repos 50, FC max 190 -> 49,1) ;
+      sinon repli sur le km-effort × 3,5, borné à [5 ; 400] ; une FC sous la FC de repos est bornée à HRR = 0,10.
+    model: int_session_load
+    overrides:
+      vars: {hr_rest: 50, hr_max: 190}
+    given:
+      - input: ref('stg_activities')
+        rows:
+          - {activity_id: "a", avg_hr: 150, moving_time_min: 60, km_effort: 10.5}
+          - {activity_id: "b", avg_hr: null, moving_time_min: 90, km_effort: 23.0}
+          - {activity_id: "c", avg_hr: null, moving_time_min: 10, km_effort: 1.0}
+          - {activity_id: "d", avg_hr: null, moving_time_min: 600, km_effort: 200}
+          - {activity_id: "e", avg_hr: 45, moving_time_min: 30, km_effort: 5}
+    expect:
+      rows:
+        - {activity_id: "a", session_load: 49.1, load_method: trimp}
+        - {activity_id: "b", session_load: 80.5, load_method: km_effort}
+        - {activity_id: "c", session_load: 5.0, load_method: km_effort}
+        - {activity_id: "d", session_load: 400.0, load_method: km_effort}
+        - {activity_id: "e", session_load: 1.1, load_method: trimp}
