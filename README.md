@@ -1,10 +1,12 @@
 # Sports Data Engineering — pipelines de données d'endurance
 
 [![CI](https://github.com/timothegratuze/sports-data-engineering-colab/actions/workflows/ci.yml/badge.svg)](https://github.com/timothegratuze/sports-data-engineering-colab/actions/workflows/ci.yml)
+[![Plateforme](https://github.com/timothegratuze/sports-data-engineering-colab/actions/workflows/platform.yml/badge.svg)](https://github.com/timothegratuze/sports-data-engineering-colab/actions/workflows/platform.yml)
 
-Quatre pipelines de données de bout en bout, construits sur des données réelles de sport d'endurance (exports **Strava**, montres **COROS**, fichiers binaires **`.fit`**) : ingestion de sources sales, contrôles qualité, modélisation analytique, stockage colonnaire et analytique SQL avancée (SQLite puis **DuckDB** sur un data lake Parquet).
+Pipelines de données de bout en bout sur des données réelles de sport d'endurance (exports **Strava**, montres **COROS**, fichiers binaires **`.fit`**) : ingestion de sources sales, contrôles qualité, modélisation analytique, stockage colonnaire et analytique SQL avancée.
 
-Chaque notebook est **exécutable en un clic sur Google Colab** grâce à un générateur de données synthétiques réalistes (pièges inclus), ou sur ses propres exports en local.
+- **Projets 01 à 04** : quatre notebooks, chacun **exécutable en un clic sur Google Colab** grâce à un générateur de données synthétiques réalistes (pièges inclus).
+- **Projet 05** : la version industrialisée, une **plateforme orchestrée par Dagster** (ingestion COROS / Strava → DuckDB → modèles et tests **dbt** → dashboard **Evidence**), dockerisée, testée en CI et **déployée** : [dashboard en ligne](https://timothegratuze.github.io/sports-data-engineering-colab/).
 
 ![Performance Management Chart calculé en SQL DuckDB](docs/img/p04_pmc_dashboard.png)
 <sub>Projet 04 — Performance Management Chart (CTL / ATL / TSB) calculé en SQL pur (`WITH RECURSIVE`) avec DuckDB, directement sur un data lake Parquet partitionné Hive.</sub>
@@ -13,7 +15,7 @@ Chaque notebook est **exécutable en un clic sur Google Colab** grâce à un gé
 
 ## Stack
 
-`Python` · `Pandas` · `SQL` (SQLite, DuckDB) · `Parquet` / `PyArrow` · `fitdecode` · `Matplotlib` · `pytest` · `GitHub Actions` · `Google Colab`
+`Python` · `Pandas` · `SQL` (SQLite, DuckDB) · `dbt` · `Dagster` · `Parquet` / `PyArrow` · `Docker` · `Evidence` · `fitdecode` · `Matplotlib` · `pytest` · `sqlfluff` · `GitHub Actions` / `GitHub Pages` · `Google Colab`
 
 ## Compétences démontrées
 
@@ -25,6 +27,8 @@ Chaque notebook est **exécutable en un clic sur Google Colab** grâce à un gé
 - **SQL avancé** : window functions (`LAG`, `ROW_NUMBER`, fenêtres glissantes `ROWS BETWEEN`), CTE, `WITH RECURSIVE`, `QUALIFY`, `PIVOT`, `generate_series`.
 - **Séries temporelles haute fréquence** : rééchantillonnage 1 Hz, interpolation bornée, détection des pauses, lissage.
 - **Privacy by design** : masquage GPS des zones domicile, aucune donnée personnelle dans le dépôt.
+- **Orchestration et transformation** : assets Dagster (ingestion, modèles dbt, export), contrôles bloquants, planification et sensor ; dbt en couches staging / intermediate / marts, modèle incrémental, tests de données et tests unitaires.
+- **Industrialisation** : image Docker, docker-compose (webserver + daemon Dagster), CI GitHub Actions (lint SQL, tests, pipeline complet, build Docker) et déploiement continu du dashboard sur GitHub Pages.
 - **Qualité logicielle** : helpers partagés factorisés dans un package Python testé (`pytest`), et CI qui exécute les 4 notebooks de bout en bout à chaque push.
 
 ## Organisation du dépôt
@@ -32,12 +36,15 @@ Chaque notebook est **exécutable en un clic sur Google Colab** grâce à un gé
 ```text
 .
 ├── 01_… à 04_…/          Un notebook + README par pipeline
+├── 05_endurance_data_platform/   Plateforme Dagster + dbt + DuckDB + Evidence (Docker, CI, Pages)
 ├── src/sportsde/         Package des helpers partagés par les notebooks
 │   ├── strava.py         Normalisation des exports Strava FR/EN (dates, décimales, sports)
+│   ├── coros.py          Lecture du cache SQLite coros-mcp (activités, sommeil, HRV)
+│   ├── demo.py           Générateurs de données démo synthétiques
 │   ├── colab.py          Chargement des fichiers personnels (local ou import Colab)
 │   └── storage.py        Benchmark de lecture des formats de stockage
 ├── tests/                Tests unitaires pytest du package
-├── .github/workflows/    CI : pytest (Python 3.11 et 3.12) puis exécution des notebooks (nbmake)
+├── .github/workflows/    ci.yml : package + notebooks (nbmake) · platform.yml : projet 05 + déploiement Pages
 └── docs/img/             Captures des dashboards
 ```
 
@@ -73,6 +80,7 @@ Source (générateur synthétique, export Strava / COROS, fichier .fit)
 | 02 | [Modèle en étoile multi-sources](./02_multisource_training_wellness_sql) | Entraînement × sommeil / HRV, grain, fan-out, `LAG()` | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/timothegratuze/sports-data-engineering-colab/blob/main/02_multisource_training_wellness_sql/02_multisource_training_wellness_sql.ipynb) |
 | 03 | [Télémétrie binaire `.fit`](./03_coros_fit_telemetry) | Décodage binaire, séries 1 Hz, privacy zone GPS, dérive cardiaque | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/timothegratuze/sports-data-engineering-colab/blob/main/03_coros_fit_telemetry/03_coros_fit_telemetry.ipynb) |
 | 04 | [Charge d'entraînement DuckDB](./04_training_load_duckdb) | Data lake Parquet Hive, DuckDB, PMC en `WITH RECURSIVE` | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/timothegratuze/sports-data-engineering-colab/blob/main/04_training_load_duckdb/04_training_load_duckdb.ipynb) |
+| 05 | [Plateforme de données](./05_endurance_data_platform) | Dagster, dbt, DuckDB, Docker, Evidence, CI/CD | [Dashboard en ligne](https://timothegratuze.github.io/sports-data-engineering-colab/) |
 
 Les notebooks sont committés **avec leurs sorties** (exécution en mode démo) : tableaux et graphiques sont lisibles directement sur GitHub.
 
@@ -107,11 +115,17 @@ Les notebooks sont committés **avec leurs sorties** (exécution en mode démo) 
 - **Choix** : charge par séance (TRIMP), data lake Parquet partitionné Hive (`year=` / `sport_type=`), requêtes DuckDB directement sur les fichiers (`read_parquet`), calendrier via `generate_series`, moyennes mobiles exponentielles CTL / ATL en `WITH RECURSIVE`, `QUALIFY`, `PIVOT`, ratio ACWR.
 - **Résultat (démo)** : 411 séances sur 2 ans, 6 partitions Parquet, table Gold `pmc_daily` de 699 jours (voir le graphique en tête de page).
 
+### 05 — Plateforme de données (Dagster, dbt, DuckDB, Evidence)
+
+- **Problème** : passer du notebook à un pipeline de production qui ingère les vraies sources (cache COROS, export Strava), se rejoue sans effet de bord, se teste et se déploie.
+- **Choix** : ingestion Python idempotente au contrat de colonnes, avec archive Parquet de chaque instantané ; transformations dbt (seed de référence, `fct_activities` incrémental, PMC récursif, mart quotidien sans *fan-out*) ; tests dbt remontés en asset checks Dagster bloquants ; job, planification quotidienne et sensor de dépôt d'export ; image Docker ; CI qui lint le SQL, teste, exécute le pipeline, construit l'image et publie le dashboard Evidence et la documentation dbt sur GitHub Pages.
+- **Résultat (démo)** : 66 nœuds dbt au vert (modèles, 54 tests de données, 2 tests unitaires), 51 asset checks évalués par run, PMC identique au notebook 04 sur les mêmes données. Le test unitaire TRIMP a révélé un piège DuckDB (`greatest(NULL, x)` renvoie `x`), corrigé.
+
 ---
 
 ## Confidentialité (privacy by design)
 
-Ce dépôt ne contient **aucune donnée personnelle**. Le `.gitignore` bloque les exports (`.zip`, `.csv`, `.fit`, `.gpx`, `.parquet`, `.db`). Les notebooks tournent sur des données synthétiques, ou sur des exports personnels chargés localement dans la session Colab, sans jamais passer par Git.
+Ce dépôt ne contient **aucune donnée personnelle**. Le `.gitignore` bloque les exports (`.zip`, `.csv`, `.fit`, `.gpx`, `.parquet`, `.db`, `.duckdb`) et le dossier `data/`. Le dashboard public du projet 05 n'affiche que des données démo, ce que la CI vérifie avant chaque déploiement. Les notebooks tournent sur des données synthétiques, ou sur des exports personnels chargés localement dans la session Colab, sans jamais passer par Git.
 
 > **Données COROS réelles** : la procédure d'extraction (activités + sommeil / HRV) est décrite dans le [projet 02](./02_multisource_training_wellness_sql/README.md#ingestion-des-donn%C3%A9es-coros-r%C3%A9elles-activit%C3%A9s--sommeil--hrv).
 
