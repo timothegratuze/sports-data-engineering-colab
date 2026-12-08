@@ -22,3 +22,6 @@ __pycache__/
 venv/
 .DS_Store
 Thumbs.db
+
+# Captures des dashboards affichées dans le README
+!docs/img/*.png

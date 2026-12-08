@@ -44,5 +44,5 @@ Fichier .FIT / .FIT.GZ (ou Générateur 1 Hz Démo)
 
 ## Deux modes d'exécution
 
-- **Mode Démo (`MODE = "demo"`, par défaut)** : génère une sortie 1 Hz de 65 minutes (~12 km, ~3 900 points) avec pause de 90s, micro-coupures capteurs, pics aberrants et une dérive cardiaque réaliste (~6,5 %).
+- **Mode Démo (`MODE = "demo"`, par défaut)** : génère une sortie 1 Hz de 65 minutes (~12 km, ~3 900 points) avec pause de 90s, micro-coupures capteurs, pics aberrants et une dérive cardiaque réaliste (~3 %).
 - **Mode Fichier réel (`MODE = "fit_file"`)** : compatible avec n'importe quel fichier `.fit` exporté depuis **COROS Training Hub** / l'app COROS, ou `.fit.gz` issu d'un export Strava. Sur Google Colab, importe ton fichier directement dans la session temporaire (rien n'est jamais envoyé sur Git).

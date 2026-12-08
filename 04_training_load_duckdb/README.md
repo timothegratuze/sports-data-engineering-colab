@@ -48,5 +48,5 @@ Source (Démo 2 ans ou Export Strava / COROS)
 
 ## Deux modes d'exécution
 
-- **Mode Démo (`MODE = "demo"`, par défaut)** : génère 2 années complètes périodisées (blocs fonciers, affûtage, pic de forme, bloc trail estival) avec ~350 séances.
+- **Mode Démo (`MODE = "demo"`, par défaut)** : génère 2 années complètes périodisées (blocs fonciers, affûtage, pic de forme, bloc trail estival) avec ~410 séances.
 - **Mode Personnel (`MODE = "strava_csv"`)** : compatible avec ton `activities.csv` Strava ou celui généré par [`export_coros_to_csv.py`](../02_multisource_training_wellness_sql/export_coros_to_csv.py).

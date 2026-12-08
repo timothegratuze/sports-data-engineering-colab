@@ -1,56 +1,110 @@
-# Sports Data Engineering Labs (Google Colab)
+# Sports Data Engineering — pipelines de données d'endurance
 
-Une collection de mini-projets pratiques et progressifs pour apprendre les fondamentaux du **Data Engineering** (Pandas, SQL, Parquet, Qualité de données, Architecture Médaillon) à travers les **sports d'endurance** (Running, Trail, Vélo — exports Strava & montres COROS).
+Quatre pipelines de données de bout en bout, construits sur des données réelles de sport d'endurance (exports **Strava**, montres **COROS**, fichiers binaires **`.fit`**) : ingestion de sources sales, contrôles qualité, modélisation analytique, stockage colonnaire et analytique SQL avancée (SQLite puis **DuckDB** sur un data lake Parquet).
 
-Conçu pour être **100 % exécutable en 1 clic sur Google Colab**, même sans données personnelles grâce à un mode démo intégré.
+Chaque notebook est **exécutable en un clic sur Google Colab** grâce à un générateur de données synthétiques réalistes (pièges inclus), ou sur ses propres exports en local.
+
+![Performance Management Chart calculé en SQL DuckDB](docs/img/p04_pmc_dashboard.png)
+<sub>Projet 04 — Performance Management Chart (CTL / ATL / TSB) calculé en SQL pur (`WITH RECURSIVE`) avec DuckDB, directement sur un data lake Parquet partitionné Hive.</sub>
 
 ---
 
-## Architecture type des projets
+## Stack
+
+`Python` · `Pandas` · `SQL` (SQLite, DuckDB) · `Parquet` / `PyArrow` · `fitdecode` · `Matplotlib` · `Google Colab`
+
+## Compétences démontrées
+
+- **Ingestion de sources hétérogènes et sales** : CSV Strava FR/EN (dates en français, virgules décimales, colonnes dupliquées), cache SQLite COROS, fichiers binaires `.fit` / `.fit.gz`.
+- **Architecture médaillon** (Bronze → Silver → Gold) appliquée de façon homogène aux quatre pipelines.
+- **Data quality** : audit Bronze (doublons, types, valeurs manquantes, pics capteurs) et assertions bloquantes avant chaque publication en Gold.
+- **Modélisation analytique** : modèle en étoile (`dim_date`, `fact_activities`, `fact_wellness`), gestion du grain et du piège du *fan-out*.
+- **Stockage** : Parquet, data lake partitionné Hive (`year=` / `sport_type=`) et *partition pruning*.
+- **SQL avancé** : window functions (`LAG`, `ROW_NUMBER`, fenêtres glissantes `ROWS BETWEEN`), CTE, `WITH RECURSIVE`, `QUALIFY`, `PIVOT`, `generate_series`.
+- **Séries temporelles haute fréquence** : rééchantillonnage 1 Hz, interpolation bornée, détection des pauses, lissage.
+- **Privacy by design** : masquage GPS des zones domicile, aucune donnée personnelle dans le dépôt.
+
+---
+
+## Architecture commune
 
 ```text
-Source (Mode Démo ou Export Strava / COROS)
+Source (générateur synthétique, export Strava / COROS, fichier .fit)
    │
    ▼
-[1. Bronze]  Données brutes + Audit (doublons, types, valeurs manquantes)
+[Bronze]  Données brutes + audit (doublons, types, valeurs manquantes, aberrations)
    │
    ▼
-[2. Silver]  Nettoyage Pandas + Feature Engineering + Tests Qualité
+[Silver]  Nettoyage + feature engineering + assertions qualité
    │
    ▼
-[3. Parquet] Stockage colonnaire optimisé (comparaison CSV vs Parquet)
+[Stockage] Parquet (puis data lake partitionné Hive)
    │
    ▼
-[4. Gold]    Mini Data Warehouse SQL + KPIs + Dashboard Matplotlib
+[Gold]    Modèle SQL (SQLite / DuckDB) + KPIs + dashboard
 ```
 
 ---
 
-## Liste des projets
+## Projets
 
-| # | Projet | Statut | Notions Data Engineering | Google Colab |
-|---|---|---|---|---|
-| 01 | [01_endurance_etl_pandas_sql](./01_endurance_etl_pandas_sql) | **Disponible** | Architecture Médaillon, Pandas, Assertions Qualité, Parquet, SQL (`GROUP BY`, `CASE WHEN`, `HAVING`, *Window Functions*) | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/timothegratuze/sports-data-engineering-colab/blob/main/01_endurance_etl_pandas_sql/01_endurance_etl_pandas_sql.ipynb) |
-| 02 | [02_multisource_training_wellness_sql](./02_multisource_training_wellness_sql) | **Disponible** | Modèle en étoile (`dim_date`, `fact_*`), piège du *Fan-out*, `LEFT JOIN`, `COALESCE`, `LAG()`, fenêtres glissantes 7j | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/timothegratuze/sports-data-engineering-colab/blob/main/02_multisource_training_wellness_sql/02_multisource_training_wellness_sql.ipynb) |
-| 03 | [03_coros_fit_telemetry](./03_coros_fit_telemetry) | **Disponible** | Parsing binaire `.fit`/`.fit.gz` (`fitdecode`), Privacy Zone GPS, resampling 1 Hz, splits SQL, dérive cardiaque (`Pa:Hr`) | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/timothegratuze/sports-data-engineering-colab/blob/main/03_coros_fit_telemetry/03_coros_fit_telemetry.ipynb) |
-| 04 | [04_training_load_duckdb](./04_training_load_duckdb) | **Disponible** | Data Lake Parquet Hive, DuckDB (`read_parquet`, `WITH RECURSIVE` CTL/ATL/TSB, `QUALIFY`, `PIVOT`), ratio ACWR | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/timothegratuze/sports-data-engineering-colab/blob/main/04_training_load_duckdb/04_training_load_duckdb.ipynb) |
+| # | Projet | Sujet | Notebook |
+|---|---|---|---|
+| 01 | [ETL multi-sports](./01_endurance_etl_pandas_sql) | Pandas, assertions qualité, CSV vs Parquet, SQL analytique | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/timothegratuze/sports-data-engineering-colab/blob/main/01_endurance_etl_pandas_sql/01_endurance_etl_pandas_sql.ipynb) |
+| 02 | [Modèle en étoile multi-sources](./02_multisource_training_wellness_sql) | Entraînement × sommeil / HRV, grain, fan-out, `LAG()` | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/timothegratuze/sports-data-engineering-colab/blob/main/02_multisource_training_wellness_sql/02_multisource_training_wellness_sql.ipynb) |
+| 03 | [Télémétrie binaire `.fit`](./03_coros_fit_telemetry) | Décodage binaire, séries 1 Hz, privacy zone GPS, dérive cardiaque | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/timothegratuze/sports-data-engineering-colab/blob/main/03_coros_fit_telemetry/03_coros_fit_telemetry.ipynb) |
+| 04 | [Charge d'entraînement DuckDB](./04_training_load_duckdb) | Data lake Parquet Hive, DuckDB, PMC en `WITH RECURSIVE` | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/timothegratuze/sports-data-engineering-colab/blob/main/04_training_load_duckdb/04_training_load_duckdb.ipynb) |
+
+Les notebooks sont committés **avec leurs sorties** (exécution en mode démo) : tableaux et graphiques sont lisibles directement sur GitHub.
+
+### 01 — ETL multi-sports (Pandas, Parquet, SQL)
+
+- **Problème** : un export Strava brut est inexploitable tel quel (colonnes `Distance` / `Distance.1`, dates en français, doublons, fréquence cardiaque manquante).
+- **Choix** : nettoyage et normalisation Pandas, features métier (`pace_min_per_km`, `km_effort`), assertions qualité bloquantes, chargement SQLite et requêtes analytiques (`CASE WHEN`, `HAVING`, `SUM() OVER`, `ROW_NUMBER() OVER`).
+- **Résultat (démo)** : 186 lignes Bronze → 182 lignes Silver (3 doublons d'ID, 7 % de FC manquante détectés), 100 % des contrôles qualité passés.
+
+![Dashboard projet 01](docs/img/p01_dashboard.png)
+
+### 02 — Modèle en étoile multi-sources (entraînement × sommeil / HRV)
+
+- **Problème** : croiser des séances (N par jour) et des nuits (0 ou 1 par jour) sans gonfler les métriques par une jointure naïve.
+- **Choix** : dimension calendrier continue `dim_date`, deux tables de faits au grain explicite, contrôles d'intégrité référentielle, vue Gold `v_daily_athlete_mart` (`LEFT JOIN` + `COALESCE`), `LAG()` pour l'effet de la charge J-1 sur la HRV de J, alertes fatigue par CTE.
+- **Résultat (démo)** : 180 jours continus, 149 séances (dont 14 jours multi-séances), 10 nuits manquantes gérées, 43 jours d'alerte fatigue détectés. La HRV moyenne passe d'environ 68 ms après un jour de repos à environ 56 ms après une grosse charge.
+- **Ingestion réelle** : script [`export_coros_to_csv.py`](./02_multisource_training_wellness_sql/export_coros_to_csv.py) qui convertit le cache SQLite COROS en CSV.
+
+![Dashboard projet 02](docs/img/p02_dashboard.png)
+
+### 03 — Télémétrie binaire `.fit` (séries temporelles 1 Hz)
+
+- **Problème** : exploiter les données brutes seconde par seconde d'une montre (pauses, micro-coupures capteurs, pics aberrants, coordonnées GPS sensibles).
+- **Choix** : décodage `fitdecode` (*semicircles* → degrés), distinction pauses réelles / micro-coupures, rééchantillonnage 1 Hz avec interpolation bornée, lissage 15 s, masquage des 300 premiers et derniers mètres GPS, splits au kilomètre, zones FC et *aerobic decoupling* (`Pa:Hr`) en SQL.
+- **Résultat (démo)** : 3 900 points, 12,17 km, D+ lissé de 231 m, 192 points GPS masqués, dérive cardiaque de 3,2 %, Parquet 52 % plus léger que le CSV.
+
+![Dashboard projet 03](docs/img/p03_dashboard.png)
+
+### 04 — Charge d'entraînement, data lake Parquet et DuckDB
+
+- **Problème** : suivre forme, fatigue et risque de surcharge sur deux saisons à partir de la charge de chaque séance.
+- **Choix** : charge par séance (TRIMP), data lake Parquet partitionné Hive (`year=` / `sport_type=`), requêtes DuckDB directement sur les fichiers (`read_parquet`), calendrier via `generate_series`, moyennes mobiles exponentielles CTL / ATL en `WITH RECURSIVE`, `QUALIFY`, `PIVOT`, ratio ACWR.
+- **Résultat (démo)** : 411 séances sur 2 ans, 6 partitions Parquet, table Gold `pmc_daily` de 699 jours (voir le graphique en tête de page).
 
 ---
 
-## Confidentialité (Privacy by Design)
+## Confidentialité (privacy by design)
 
-Ce dépôt ne contient **aucune donnée personnelle**.  
-Le fichier `.gitignore` bloque automatiquement les exports `.zip`, `.csv`, `.fit`, `.gpx`, `.parquet` et `.db`. Chacun peut tester les notebooks avec le générateur synthétique intégré, ou charger son propre export localement dans Colab sans jamais l'envoyer sur Git.
+Ce dépôt ne contient **aucune donnée personnelle**. Le `.gitignore` bloque les exports (`.zip`, `.csv`, `.fit`, `.gpx`, `.parquet`, `.db`). Les notebooks tournent sur des données synthétiques, ou sur tes propres exports chargés localement dans la session Colab, sans jamais passer par Git.
 
-> **Tu as une montre COROS ?** Consulte le [tutoriel d'extraction COROS (Activités + Sommeil / HRV)](./02_multisource_training_wellness_sql/README.md#tutoriel--r%C3%A9cup%C3%A9rer-toutes-ses-donn%C3%A9es-coros-activit%C3%A9s--sommeil--hrv) pour récupérer automatiquement tes données en local et les analyser dans le Projet 02.
+> **Tu as une montre COROS ?** Consulte le [tutoriel d'extraction COROS (activités + sommeil / HRV)](./02_multisource_training_wellness_sql/README.md#tutoriel--r%C3%A9cup%C3%A9rer-toutes-ses-donn%C3%A9es-coros-activit%C3%A9s--sommeil--hrv).
 
 ---
 
-## Comment exécuter ou contribuer
+## Exécution
 
-- Clique directement sur un badge **Open in Colab** dans le tableau ci-dessus pour lancer un projet sans rien installer.
-- Pour contribuer ou tester en local :
+- **Sans installation** : clique sur un badge *Open in Colab* ci-dessus.
+- **En local** :
   ```bash
   git clone https://github.com/timothegratuze/sports-data-engineering-colab.git
   cd sports-data-engineering-colab
+  pip install pandas numpy matplotlib pyarrow duckdb fitdecode jupyter
+  jupyter notebook
   ```
