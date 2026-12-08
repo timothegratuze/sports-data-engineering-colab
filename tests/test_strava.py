@@ -1,0 +1,102 @@
+import numpy as np
+import pandas as pd
+import pytest
+
+from sportsde.strava import (
+    FR_TO_EN_MONTHS,
+    normalize_sport,
+    parse_strava_date,
+    pick_column,
+    to_float,
+)
+
+
+class TestParseStravaDate:
+    @pytest.mark.parametrize(
+        ("raw", "expected"),
+        [
+            ("12 janv. 2026, 07:30:00", "2026-01-12 07:30:00"),
+            ("3 févr. 2026, 18:05:10", "2026-02-03 18:05:10"),
+            ("15 août 2025, 06:00:00", "2025-08-15 06:00:00"),
+            ("1 déc. 2025, 12:00:00", "2025-12-01 12:00:00"),
+            ("5 juillet 2026, 09:15:00", "2026-07-05 09:15:00"),
+            ("Mar 4, 2026, 7:30:00 AM", "2026-03-04 07:30:00"),
+        ],
+    )
+    def test_formats_fr_et_en(self, raw, expected):
+        result = parse_strava_date(pd.Series([raw]))
+        assert result.iloc[0] == pd.Timestamp(expected)
+
+    def test_insensible_a_la_casse(self):
+        result = parse_strava_date(pd.Series(["12 JANV. 2026, 07:30:00"]))
+        assert result.iloc[0] == pd.Timestamp("2026-01-12 07:30:00")
+
+    def test_mois_long_prioritaire_sur_abreviation(self):
+        # "janvier" ne doit pas être remplacé partiellement par "janv" -> "Janier"
+        result = parse_strava_date(pd.Series(["2 janvier 2026, 10:00:00"]))
+        assert result.iloc[0] == pd.Timestamp("2026-01-02 10:00:00")
+
+    def test_valeurs_manquantes_et_illisibles_donnent_nat(self):
+        result = parse_strava_date(pd.Series([None, np.nan, "pas une date"]))
+        assert result.isna().all()
+
+    def test_dtype_datetime(self):
+        result = parse_strava_date(pd.Series(["12 janv. 2026, 07:30:00"]))
+        assert pd.api.types.is_datetime64_any_dtype(result)
+
+    def test_tous_les_mois_fr_sont_mappes_vers_un_mois_en(self):
+        en_months = {"Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"}
+        assert set(FR_TO_EN_MONTHS.values()) == en_months
+
+
+class TestPickColumn:
+    def test_retourne_le_premier_candidat_present(self):
+        df = pd.DataFrame({"Activity Date": [1], "Date de l'activité": [2]})
+        result = pick_column(df, ["Date de l'activité", "Activity Date"])
+        assert result.name == "Date de l'activité"
+
+    def test_bascule_sur_le_nom_anglais(self):
+        df = pd.DataFrame({"Activity Date": [1, 2]})
+        assert pick_column(df, ["Date de l'activité", "Activity Date"]).tolist() == [1, 2]
+
+    def test_aucun_candidat_donne_des_nan_alignes(self):
+        df = pd.DataFrame({"x": [1, 2, 3]}, index=[10, 20, 30])
+        result = pick_column(df, ["absente"])
+        assert result.isna().all()
+        assert result.index.tolist() == [10, 20, 30]
+
+
+class TestToFloat:
+    def test_virgule_decimale(self):
+        assert to_float(pd.Series(["12,45", " 3,5 "])).tolist() == [12.45, 3.5]
+
+    def test_valeurs_non_numeriques_donnent_nan(self):
+        result = to_float(pd.Series(["abc", "", None]))
+        assert result.isna().all()
+
+    def test_serie_deja_numerique_inchangee(self):
+        assert to_float(pd.Series([1, 2.5])).tolist() == [1.0, 2.5]
+
+
+class TestNormalizeSport:
+    @pytest.mark.parametrize(
+        ("raw_type", "name", "expected"),
+        [
+            ("Course à pied", "Footing du matin", "Running"),
+            ("Run", "", "Running"),
+            ("Course à pied", "Sortie Trail des crêtes", "Trail"),
+            ("Trail Run", "", "Trail"),
+            ("course sur sentier", "", "Trail"),
+            ("Vélo", "", "Cycling"),
+            ("Virtual Ride", "", "Cycling"),
+            ("VTT", "", "Cycling"),
+            ("Natation", "", "Other"),
+            ("  RUN  ", "", "Running"),
+        ],
+    )
+    def test_categories(self, raw_type, name, expected):
+        assert normalize_sport(raw_type, name) == expected
+
+    def test_valeurs_manquantes(self):
+        assert normalize_sport(np.nan, np.nan) == "Other"
+        assert normalize_sport("Run", np.nan) == "Running"

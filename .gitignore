@@ -25,3 +25,9 @@ Thumbs.db
 
 # Captures des dashboards affichées dans le README
 !docs/img/*.png
+
+# Build & tests du package
+*.egg-info/
+.pytest_cache/
+build/
+dist/

@@ -1,5 +1,7 @@
 # Sports Data Engineering — pipelines de données d'endurance
 
+[![CI](https://github.com/timothegratuze/sports-data-engineering-colab/actions/workflows/ci.yml/badge.svg)](https://github.com/timothegratuze/sports-data-engineering-colab/actions/workflows/ci.yml)
+
 Quatre pipelines de données de bout en bout, construits sur des données réelles de sport d'endurance (exports **Strava**, montres **COROS**, fichiers binaires **`.fit`**) : ingestion de sources sales, contrôles qualité, modélisation analytique, stockage colonnaire et analytique SQL avancée (SQLite puis **DuckDB** sur un data lake Parquet).
 
 Chaque notebook est **exécutable en un clic sur Google Colab** grâce à un générateur de données synthétiques réalistes (pièges inclus), ou sur ses propres exports en local.
@@ -11,7 +13,7 @@ Chaque notebook est **exécutable en un clic sur Google Colab** grâce à un gé
 
 ## Stack
 
-`Python` · `Pandas` · `SQL` (SQLite, DuckDB) · `Parquet` / `PyArrow` · `fitdecode` · `Matplotlib` · `Google Colab`
+`Python` · `Pandas` · `SQL` (SQLite, DuckDB) · `Parquet` / `PyArrow` · `fitdecode` · `Matplotlib` · `pytest` · `GitHub Actions` · `Google Colab`
 
 ## Compétences démontrées
 
@@ -23,6 +25,23 @@ Chaque notebook est **exécutable en un clic sur Google Colab** grâce à un gé
 - **SQL avancé** : window functions (`LAG`, `ROW_NUMBER`, fenêtres glissantes `ROWS BETWEEN`), CTE, `WITH RECURSIVE`, `QUALIFY`, `PIVOT`, `generate_series`.
 - **Séries temporelles haute fréquence** : rééchantillonnage 1 Hz, interpolation bornée, détection des pauses, lissage.
 - **Privacy by design** : masquage GPS des zones domicile, aucune donnée personnelle dans le dépôt.
+- **Qualité logicielle** : helpers partagés factorisés dans un package Python testé (`pytest`), et CI qui exécute les 4 notebooks de bout en bout à chaque push.
+
+## Organisation du dépôt
+
+```text
+.
+├── 01_… à 04_…/          Un notebook + README par pipeline
+├── src/sportsde/         Package des helpers partagés par les notebooks
+│   ├── strava.py         Normalisation des exports Strava FR/EN (dates, décimales, sports)
+│   ├── colab.py          Chargement des fichiers personnels (local ou import Colab)
+│   └── storage.py        Benchmark de lecture des formats de stockage
+├── tests/                Tests unitaires pytest du package
+├── .github/workflows/    CI : pytest (Python 3.11 et 3.12) puis exécution des notebooks (nbmake)
+└── docs/img/             Captures des dashboards
+```
+
+Sur Google Colab, chaque notebook installe le package depuis GitHub s'il est absent : l'exécution reste en un clic.
 
 ---
 
@@ -105,6 +124,11 @@ Ce dépôt ne contient **aucune donnée personnelle**. Le `.gitignore` bloque le
   ```bash
   git clone https://github.com/timothegratuze/sports-data-engineering-colab.git
   cd sports-data-engineering-colab
-  pip install pandas numpy matplotlib pyarrow duckdb fitdecode jupyter
+  pip install -e ".[test]" jupyter
   jupyter notebook
+  ```
+- **Tests** :
+  ```bash
+  pytest                                    # tests unitaires du package
+  pytest --nbmake 0*/*.ipynb                # exécution des 4 notebooks en mode démo
   ```
