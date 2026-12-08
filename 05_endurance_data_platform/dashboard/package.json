@@ -1,0 +1,24 @@
+{
+  "name": "endurance-dashboard",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Dashboard Evidence du projet 05 (marts DuckDB exportés par le pipeline Dagster).",
+  "type": "module",
+  "scripts": {
+    "data": "node scripts/prepare-data.mjs",
+    "sources": "npm run data && evidence sources",
+    "dev": "evidence dev",
+    "build": "evidence build",
+    "build:strict": "evidence build:strict",
+    "preview": "evidence preview"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "@evidence-dev/core-components": "5.4.2",
+    "@evidence-dev/duckdb": "2.0.1",
+    "@evidence-dev/evidence": "40.1.8",
+    "typescript": "5.4.2"
+  }
+}

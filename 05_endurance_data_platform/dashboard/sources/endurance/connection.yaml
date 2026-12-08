@@ -1,0 +1,5 @@
+name: endurance
+type: duckdb
+options:
+  # Copie de la base des marts, produite par `npm run data` (jamais versionnée)
+  filename: endurance.duckdb

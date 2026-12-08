@@ -1,0 +1,13 @@
+deployment:
+  # Site publié sur GitHub Pages sous https://<compte>.github.io/<dépôt>/
+  basePath: /sports-data-engineering-colab
+
+appearance:
+  default: system
+  switcher: true
+
+plugins:
+  components:
+    "@evidence-dev/core-components": {}
+  datasources:
+    "@evidence-dev/duckdb": {}
