@@ -108,9 +108,10 @@ coros-mcp cache-status
 
 ### 4. Convertir le cache SQLite en CSV
 
-Depuis la racine du dépôt, le script écrit dans `../data/coros`, hors du dépôt Git :
+Depuis la racine du dépôt (le script s'appuie sur le package `sportsde` du dépôt et ouvre le cache en lecture seule), il écrit dans `../data/coros`, hors du dépôt Git :
 
 ```bash
+pip install -e .
 python 02_multisource_training_wellness_sql/export_coros_to_csv.py --out ../data/coros
 ```
 
