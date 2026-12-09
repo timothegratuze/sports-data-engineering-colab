@@ -2,7 +2,7 @@ version: 2
 
 sources:
   - name: raw
-    description: Instantanés des exports chargés par l'ingestion Dagster (un remplacement complet par source_system).
+    description: Instantané de la source active chargé par l'ingestion Dagster (remplacement complet à chaque run ; archive multi-sources dans data/landing).
     schema: raw
     config:
       loaded_at_field: _ingested_at

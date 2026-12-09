@@ -17,13 +17,13 @@ Sources (SOURCE_MODE)
   strava_csv  activities.csv (+ wellness.csv) déposés dans data/inbox
         │
         ▼  Dagster · asset raw_sources (Python)
-           contrat de colonnes, archive Parquet datée (data/landing), remplacement idempotent par source
-[DuckDB warehouse.duckdb · schéma raw]
+           contrat de colonnes, archive Parquet datée (data/landing), remplacement complet par source active
+[DuckDB warehouse_demo.duckdb (démo) ou warehouse.duckdb (réel) · schéma raw]
         │
         ▼  Dagster · assets dbt (dagster-dbt), un asset par modèle
            staging      stg_activities, stg_wellness          typage, dédoublonnage, bornes, mapping sport (seed)
            intermediate int_session_load                      charge TRIMP par séance
-           marts        dim_date, fct_activities (incrémental), fct_wellness_daily,
+           marts        dim_date, fct_activities, fct_wellness_daily,
                         fct_daily_training_load (PMC récursif), mart_athlete_daily, mart_weekly_summary
            tests dbt (données + unitaires) → asset checks Dagster, bloquants
         │
@@ -37,13 +37,13 @@ Automatisation Dagster : job `endurance_pipeline`, planification quotidienne à 
 ## Choix techniques
 
 - **DuckDB plutôt qu'un Postgres** : volumétrie d'un athlète (quelques milliers de lignes par an), moteur analytique embarqué, aucun serveur à opérer. Le même SQL tourne en local, en CI et dans Docker.
-- **Ingestion en instantanés idempotents** : un export Strava ou un cache COROS contient tout l'historique. Chaque run remplace les lignes de sa source dans une transaction et archive l'instantané en Parquet (`landing/<entité>/source=…/ingested_at=…/`), ce qui permet de rejouer ou d'auditer n'importe quel chargement.
+- **Ingestion idempotente et isolation démo / réel** : un export Strava ou un cache COROS contient tout l'historique. Le mode `demo` écrit dans un warehouse dédié (`warehouse_demo.duckdb`) pour ne jamais polluer les données réelles (`warehouse.duckdb`). À chaque run, les tables `raw` sont remplacées intégralement par la source active (`SOURCE_MODE`) dans une transaction — garantissant une source active unique à la fois — tandis que l'instantané est archivé par source en Parquet (`landing/<entité>/source=…/ingested_at=…/`) pour audit ou rejeu.
 - **Python pour l'extraction, dbt pour la logique métier** : Python ne fait que projeter les exports sur un contrat de colonnes (dates françaises, virgules décimales, schéma COROS). Dédoublonnage, bornes physiologiques, mapping des sports et calculs sont en SQL versionné, documenté et testé.
-- **`fct_activities` incrémental** (`delete+insert` sur `activity_sk`, hash de la source et de l'identifiant) : seuls les instantanés plus récents que le dernier chargé sont fusionnés, puis un post-hook purge les séances qui ont disparu de l'amont (séance supprimée d'un nouvel export). Avec des exports complets, chaque nouvel instantané re-fusionne toute sa source : le gain réel viendra d'une source qui ne livre que les nouvelles séances (API Strava).
+- **`fct_activities` matérialisée en table complète** : tant que les sources livrent des instantanés complets de quelques milliers de lignes, la reconstruction complète prend quelques millisecondes et garantit sans complexité cachée la prise en compte des séances supprimées comme des changements de paramètres physiologiques (`hr_rest`, `hr_max`). Un modèle incrémental n'aura de sens qu'avec une source delta (API Strava).
 - **PMC en SQL récursif** : CTL et ATL sont des moyennes exponentielles calculées jour après jour (`WITH RECURSIVE`). Le résultat est identique, à 0,0 près, à celui du notebook 04 sur les mêmes données.
 - **Tests à plusieurs niveaux** :
   - contrat des tables `raw` vérifié par des asset checks Python bloquants ;
-  - 59 tests de données dbt : unicité, non-nullité, valeurs acceptées, intégrité référentielle, bornes, absence de *fan-out*, cohérence TSB = CTL − ATL de la veille ;
+  - 60 tests de données dbt : unicité, non-nullité, valeurs acceptées, intégrité référentielle, bornes, source active unique, absence de *fan-out*, cohérence TSB = CTL − ATL de la veille ;
   - 3 tests unitaires dbt (logique TRIMP, nettoyage et dédoublonnage par source, FC du jour pondérée par la durée) ;
   - pytest sur l'ingestion, les Definitions Dagster, le sensor, et un test d'intégration qui exécute le job complet.
 
@@ -104,5 +104,5 @@ cd ../dashboard && npm ci && npm run sources && npm run dev   # dashboard local
 
 ## Limites connues
 
-- Une même séance présente à la fois dans Strava et dans COROS (synchronisation montre → Strava) serait comptée deux fois si les deux sources étaient chargées. Le rapprochement entre sources (date, sport, distance) n'est pas encore implémenté.
+- Une seule source active à la fois dans le warehouse (un chargement remplace le précédent). Combiner COROS et Strava simultanément demanderait un rapprochement inter-sources (date, sport, durée) avec règle de priorité.
 - Pas d'ingestion de la télémétrie `.fit` seconde par seconde (projet 03) ni de l'API Strava (OAuth).

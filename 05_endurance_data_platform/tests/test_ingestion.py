@@ -75,20 +75,20 @@ class TestLoadRaw:
         raw = pd.DataFrame({"Activity ID": ids, "Activity Date": ["2026-03-01 07:00:00"] * len(ids)})
         return standardize_activities(raw, source, "f.csv", INGESTED_AT)
 
-    def test_rechargement_idempotent_et_isole_par_source(self):
+    def test_rechargement_remplace_toute_la_table_active(self):
         con = duckdb.connect()
-        load_raw(con, "activities", self._activities("strava", ["1", "2"]), "strava")
-        load_raw(con, "activities", self._activities("coros", ["9"]), "coros")
-        load_raw(con, "activities", self._activities("strava", ["1", "2", "3"]), "strava")
+        load_raw(con, "activities", self._activities("demo", ["1", "2"]))
+        load_raw(con, "activities", self._activities("strava", ["10", "20", "30"]))
+        load_raw(con, "activities", self._activities("coros", ["9"]))
         counts = dict(con.execute(
             "SELECT source_system, count(*) FROM raw.activities GROUP BY 1"
         ).fetchall())
-        assert counts == {"strava": 3, "coros": 1}
+        assert counts == {"coros": 1}
 
     def test_refuse_un_dataframe_hors_contrat(self):
         con = duckdb.connect()
         with pytest.raises(ValueError, match="hors contrat"):
-            load_raw(con, "activities", pd.DataFrame({"x": [1]}), "demo")
+            load_raw(con, "activities", pd.DataFrame({"x": [1]}))
 
 
 def test_land_parquet_partitionne_par_source_et_date(tmp_path):
@@ -117,3 +117,45 @@ def test_source_mode_invalide(monkeypatch):
     monkeypatch.setenv("SOURCE_MODE", "garmin")
     with pytest.raises(ValueError, match="SOURCE_MODE"):
         load_settings()
+
+
+def test_warehouse_demo_isole_des_sources_reelles(tmp_path, monkeypatch):
+    monkeypatch.setenv("DATA_DIR", str(tmp_path / "data"))
+    monkeypatch.delenv("DUCKDB_PATH", raising=False)
+
+    monkeypatch.setenv("SOURCE_MODE", "demo")
+    assert load_settings().duckdb_path.name == "warehouse_demo.duckdb"
+
+    for mode in ("coros", "strava_csv"):
+        monkeypatch.setenv("SOURCE_MODE", mode)
+        assert load_settings().duckdb_path.name == "warehouse.duckdb"
+
+    custom = tmp_path / "custom.duckdb"
+    monkeypatch.setenv("DUCKDB_PATH", str(custom))
+    assert load_settings().duckdb_path == custom.resolve()
+
+
+def test_run_ingestion_strava_sans_wellness_vide_raw_wellness(tmp_path, monkeypatch):
+    data_dir = tmp_path / "data"
+    shared_db = tmp_path / "shared.duckdb"
+    monkeypatch.setenv("DATA_DIR", str(data_dir))
+    monkeypatch.setenv("DUCKDB_PATH", str(shared_db))
+
+    monkeypatch.setenv("SOURCE_MODE", "demo")
+    run_ingestion(load_settings())
+
+    inbox = data_dir / "inbox"
+    inbox.mkdir(parents=True, exist_ok=True)
+    (inbox / "activities.csv").write_text(
+        "Activity ID,Activity Date,Activity Name,Activity Type,Moving Time,Elapsed Time,Distance,Elevation Gain,Average Heart Rate\n"
+        "s1,2026-03-01 07:30:00,Footing,Run,1800,1850,5.0,20,145\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setenv("SOURCE_MODE", "strava_csv")
+    counts = run_ingestion(load_settings())
+
+    assert counts == {"activities": 1, "wellness": 0}
+    with duckdb.connect(str(shared_db), read_only=True) as con:
+        sources = con.execute("SELECT DISTINCT source_system FROM raw.activities").fetchall()
+        assert sources == [("strava",)]
+        assert con.execute("SELECT count(*) FROM raw.wellness").fetchone()[0] == 0

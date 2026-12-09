@@ -1,7 +1,8 @@
 """Ingestion : extraction des sources, contrat de colonnes `raw`, archivage Parquet et chargement DuckDB.
 
 Le chargement est idempotent : chaque source est un instantané complet (export Strava, cache COROS,
-générateur démo) qui remplace les lignes de la même `source_system` dans la table raw.
+générateur démo) qui remplace intégralement les tables `raw` par la source active (`SOURCE_MODE`).
+L'archive Parquet dans `landing/` reste partitionnée par source et date d'ingestion.
 Les transformations métier (dédoublonnage, bornes, mapping des sports) sont faites par dbt.
 """
 
@@ -146,14 +147,28 @@ def ensure_raw_tables(con: duckdb.DuckDBPyConnection) -> None:
         con.execute(f"CREATE TABLE IF NOT EXISTS raw.{table} ({cols})")
 
 
-def load_raw(con: duckdb.DuckDBPyConnection, table: str, df: pd.DataFrame, source_system: str) -> int:
-    """Remplace, dans une transaction, les lignes de `source_system` par le nouvel instantané."""
+def clear_raw(con: duckdb.DuckDBPyConnection, table: str) -> None:
+    """Vide la table raw dans une transaction (ex. quand la source active n'a pas d'export bien-être)."""
+    if table not in RAW_TABLES:
+        raise ValueError(f"Table raw inconnue : {table}")
+    ensure_raw_tables(con)
+    con.begin()
+    try:
+        con.execute(f"DELETE FROM raw.{table}")
+        con.commit()
+    except Exception:
+        con.rollback()
+        raise
+
+
+def load_raw(con: duckdb.DuckDBPyConnection, table: str, df: pd.DataFrame) -> int:
+    """Remplace, dans une transaction, tout le contenu de `raw.{table}` par le nouvel instantané."""
     if list(df.columns) != list(RAW_TABLES[table]):
         raise ValueError(f"raw.{table} : colonnes hors contrat {list(df.columns)}")
     ensure_raw_tables(con)
     con.begin()
     try:
-        con.execute(f"DELETE FROM raw.{table} WHERE source_system = ?", [source_system])
+        con.execute(f"DELETE FROM raw.{table}")
         con.register("incoming", df)
         con.execute(f"INSERT INTO raw.{table} BY NAME SELECT * FROM incoming")
         con.unregister("incoming")
@@ -174,13 +189,14 @@ def run_ingestion(settings: Settings | None = None) -> dict[str, int]:
     with duckdb.connect(str(settings.duckdb_path)) as con:
         act = standardize_activities(ext.activities, ext.source_system, ext.activities_file, ingested_at)
         land_parquet(act, settings.landing_dir, "activities", ext.source_system, ingested_at)
-        counts["activities"] = load_raw(con, "activities", act, ext.source_system)
+        counts["activities"] = load_raw(con, "activities", act)
         if ext.wellness is not None:
             well = standardize_wellness(ext.wellness, ext.source_system, ext.wellness_file or "", ingested_at)
             land_parquet(well, settings.landing_dir, "wellness", ext.source_system, ingested_at)
-            counts["wellness"] = load_raw(con, "wellness", well, ext.source_system)
+            counts["wellness"] = load_raw(con, "wellness", well)
         else:
-            ensure_raw_tables(con)
+            clear_raw(con, "wellness")
+            counts["wellness"] = 0
     return counts
 
 

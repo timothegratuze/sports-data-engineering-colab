@@ -35,6 +35,6 @@ select
     _ingested_at
 from bounded
 qualify row_number() over (
-    partition by date_day
+    partition by source_system, date_day
     order by _ingested_at desc, _row_number asc
 ) = 1

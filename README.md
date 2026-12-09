@@ -27,7 +27,7 @@ Pipelines de données de bout en bout sur des données réelles de sport d'endur
 - **SQL avancé** : window functions (`LAG`, `ROW_NUMBER`, fenêtres glissantes `ROWS BETWEEN`), CTE, `WITH RECURSIVE`, `QUALIFY`, `PIVOT`, `generate_series`.
 - **Séries temporelles haute fréquence** : rééchantillonnage 1 Hz, interpolation bornée, détection des pauses, lissage.
 - **Privacy by design** : masquage GPS des zones domicile, aucune donnée personnelle dans le dépôt.
-- **Orchestration et transformation** : assets Dagster (ingestion, modèles dbt, export), contrôles bloquants, planification et sensor ; dbt en couches staging / intermediate / marts, modèle incrémental, tests de données et tests unitaires.
+- **Orchestration et transformation** : assets Dagster (ingestion, modèles dbt, export), contrôles bloquants, planification et sensor ; dbt en couches staging / intermediate / marts, tests de données et tests unitaires.
 - **Industrialisation** : image Docker, docker-compose (webserver + daemon Dagster), CI GitHub Actions (lint SQL, tests, pipeline complet, build Docker) et déploiement continu du dashboard sur GitHub Pages.
 - **Qualité logicielle** : helpers partagés factorisés dans un package Python testé (`pytest`), et CI qui exécute les 4 notebooks de bout en bout à chaque push.
 
@@ -118,8 +118,8 @@ Les notebooks sont committés **avec leurs sorties** (exécution en mode démo) 
 ### 05 — Plateforme de données (Dagster, dbt, DuckDB, Evidence)
 
 - **Problème** : passer du notebook à un pipeline de production qui ingère les vraies sources (cache COROS, export Strava), se rejoue sans effet de bord, se teste et se déploie.
-- **Choix** : ingestion Python idempotente au contrat de colonnes, avec archive Parquet de chaque instantané ; transformations dbt (seed de référence, `fct_activities` incrémental, PMC récursif, mart quotidien sans *fan-out*) ; tests dbt remontés en asset checks Dagster bloquants ; job, planification quotidienne et sensor de dépôt d'export ; image Docker ; CI qui lint le SQL, teste, exécute le pipeline, construit l'image et publie le dashboard Evidence et la documentation dbt sur GitHub Pages.
-- **Résultat (démo)** : 72 nœuds dbt au vert (modèles, 59 tests de données, 3 tests unitaires), 57 asset checks évalués par run, PMC identique au notebook 04 sur les mêmes données. Le test unitaire TRIMP a révélé un piège DuckDB (`greatest(NULL, x)` renvoie `x`), corrigé.
+- **Choix** : ingestion Python idempotente avec isolation démo/réel et remplacement complet par source active (archive Parquet conservée par instantané) ; transformations dbt (seed de référence, `fct_activities`, PMC récursif, mart quotidien sans *fan-out*) ; tests dbt remontés en asset checks Dagster bloquants ; job, planification quotidienne et sensor de dépôt d'export ; image Docker ; CI qui lint le SQL et le Python, teste, exécute le pipeline, construit l'image et publie le dashboard Evidence et la documentation dbt sur GitHub Pages.
+- **Résultat (démo)** : 73 nœuds dbt au vert (modèles, seed, 60 tests de données, 3 tests unitaires), 58 asset checks évalués par run, PMC identique au notebook 04 sur les mêmes données. Le test unitaire TRIMP a révélé un piège DuckDB (`greatest(NULL, x)` renvoie `x`), corrigé.
 
 ---
 

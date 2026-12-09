@@ -10,7 +10,6 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PIP_DISABLE_PIP_VERSION_CHECK=1 \
     DAGSTER_HOME=/opt/dagster/home \
     DATA_DIR=/data \
-    DUCKDB_PATH=/data/warehouse.duckdb \
     DBT_PROJECT_DIR=/app/platform/dbt \
     SOURCE_MODE=demo
 

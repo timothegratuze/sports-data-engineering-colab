@@ -23,6 +23,7 @@ from dagster_dbt import DbtCliResource, dbt_assets, get_asset_key_for_model
 from endurance_pipeline.config import load_settings
 from endurance_pipeline.ingestion import (
     RAW_TABLES,
+    clear_raw,
     extract,
     land_parquet,
     load_raw,
@@ -56,7 +57,7 @@ EXPORTED_MARTS = [
     can_subset=False,
 )
 def raw_sources(context: AssetExecutionContext, warehouse: WarehouseResource):
-    """Extrait la source, archive l'instantané en Parquet (landing) et remplace les lignes raw de cette source."""
+    """Extrait la source, archive l'instantané en Parquet (landing) et remplace les tables raw par cette source."""
     settings = load_settings()
     ingested_at = datetime.now(UTC).replace(tzinfo=None, microsecond=0)
     ext = extract(settings)
@@ -65,13 +66,15 @@ def raw_sources(context: AssetExecutionContext, warehouse: WarehouseResource):
     act = standardize_activities(ext.activities, ext.source_system, ext.activities_file, ingested_at)
     act_landing = land_parquet(act, settings.landing_dir, "activities", ext.source_system, ingested_at)
     with warehouse.connect() as con:
-        n_act = load_raw(con, "activities", act, ext.source_system)
+        n_act = load_raw(con, "activities", act)
         n_well = 0
         well_landing = None
         if ext.wellness is not None:
             well = standardize_wellness(ext.wellness, ext.source_system, ext.wellness_file or "", ingested_at)
             well_landing = land_parquet(well, settings.landing_dir, "wellness", ext.source_system, ingested_at)
-            n_well = load_raw(con, "wellness", well, ext.source_system)
+            n_well = load_raw(con, "wellness", well)
+        else:
+            clear_raw(con, "wellness")
 
     yield MaterializeResult(
         asset_key=RAW_ACTIVITIES,

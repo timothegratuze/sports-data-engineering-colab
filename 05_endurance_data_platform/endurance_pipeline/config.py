@@ -50,10 +50,11 @@ def load_settings() -> Settings:
     mode = os.environ.get("SOURCE_MODE", "demo").strip().lower()
     if mode not in SOURCE_MODES:
         raise ValueError(f"SOURCE_MODE invalide : {mode!r} (attendu : {', '.join(SOURCE_MODES)})")
+    default_db = "warehouse_demo.duckdb" if mode == "demo" else "warehouse.duckdb"
     return Settings(
         source_mode=mode,
         data_dir=data_dir,
-        duckdb_path=_path("DUCKDB_PATH", data_dir / "warehouse.duckdb"),
+        duckdb_path=_path("DUCKDB_PATH", data_dir / default_db),
         dbt_project_dir=_path("DBT_PROJECT_DIR", PROJECT_DIR / "dbt"),
         strava_csv_path=_path("STRAVA_CSV_PATH", data_dir / "inbox" / "activities.csv"),
         wellness_csv_path=_path("WELLNESS_CSV_PATH", data_dir / "inbox" / "wellness.csv"),

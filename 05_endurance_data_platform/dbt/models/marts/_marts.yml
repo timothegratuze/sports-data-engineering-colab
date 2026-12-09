@@ -10,8 +10,8 @@ models:
         data_tests: [not_null]
 
   - name: fct_activities
-    description: Séances d'entraînement avec leur charge (grain séance et source). Modèle incrémental (delete+insert),
-      purgé des séances disparues de l'amont.
+    description: Séances d'entraînement avec leur charge (grain séance, clé activity_sk), reconstruite
+      intégralement à chaque instantané.
     columns:
       - name: activity_sk
         data_tests: [unique, not_null]

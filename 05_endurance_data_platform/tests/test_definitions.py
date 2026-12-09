@@ -27,6 +27,7 @@ def test_tests_dbt_remontes_en_asset_checks():
     assert any(name.startswith("unique_") for name in checks)
     assert "assert_mart_daily_has_no_fanout" in checks
     assert "assert_tsb_is_previous_day_balance" in checks
+    assert "assert_single_source_active" in checks
 
 
 class TestInboxSensor:
