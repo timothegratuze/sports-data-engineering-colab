@@ -1,7 +1,7 @@
 import os
 
 import pytest
-from dagster import AssetKey, Definitions, DagsterInstance, SkipReason, build_sensor_context
+from dagster import AssetKey, DagsterInstance, Definitions, SkipReason, build_sensor_context
 
 from endurance_pipeline.automation import inbox_sensor
 from endurance_pipeline.definitions import defs

@@ -82,6 +82,7 @@ dagster dev -m endurance_pipeline.definitions        # UI : http://localhost:300
 dagster job execute -m endurance_pipeline.definitions -j endurance_pipeline
 pytest                                              # tests (dont le job complet)
 sqlfluff lint dbt/models dbt/tests                  # lint SQL
+ruff check endurance_pipeline tests                 # lint Python
 
 cd dbt && dbt build --profiles-dir .                 # dbt seul, après une ingestion
 

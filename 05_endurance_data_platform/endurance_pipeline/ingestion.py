@@ -9,16 +9,16 @@ from __future__ import annotations
 
 import argparse
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 import duckdb
 import pandas as pd
-
-from endurance_pipeline.config import Settings, load_settings
 from sportsde.coros import read_coros_activities, read_coros_wellness
 from sportsde.demo import generate_demo_platform_sources
 from sportsde.strava import parse_strava_date, pick_column, to_float
+
+from endurance_pipeline.config import Settings, load_settings
 
 # Contrat des tables raw : nom de colonne -> type DuckDB
 RAW_ACTIVITIES_SCHEMA: dict[str, str] = {
@@ -167,7 +167,7 @@ def load_raw(con: duckdb.DuckDBPyConnection, table: str, df: pd.DataFrame, sourc
 def run_ingestion(settings: Settings | None = None) -> dict[str, int]:
     """Extraction + archivage + chargement raw (utilisé par la CLI ; Dagster appelle les étapes une à une)."""
     settings = settings or load_settings()
-    ingested_at = datetime.now(timezone.utc).replace(tzinfo=None, microsecond=0)
+    ingested_at = datetime.now(UTC).replace(tzinfo=None, microsecond=0)
     ext = extract(settings)
     counts: dict[str, int] = {}
     settings.duckdb_path.parent.mkdir(parents=True, exist_ok=True)

@@ -3,10 +3,9 @@
 Pas de `from __future__ import annotations` ici : Dagster lit le type du paramètre `context` à l'exécution.
 """
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import duckdb
-
 from dagster import (
     AssetCheckResult,
     AssetCheckSeverity,
@@ -59,7 +58,7 @@ EXPORTED_MARTS = [
 def raw_sources(context: AssetExecutionContext, warehouse: WarehouseResource):
     """Extrait la source, archive l'instantané en Parquet (landing) et remplace les lignes raw de cette source."""
     settings = load_settings()
-    ingested_at = datetime.now(timezone.utc).replace(tzinfo=None, microsecond=0)
+    ingested_at = datetime.now(UTC).replace(tzinfo=None, microsecond=0)
     ext = extract(settings)
     context.log.info(f"Source {ext.source_system} : {len(ext.activities)} activités lues")
 

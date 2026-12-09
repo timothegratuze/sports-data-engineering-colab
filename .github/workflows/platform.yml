@@ -50,6 +50,8 @@ jobs:
           pip check
       - name: Lint SQL (sqlfluff)
         run: sqlfluff lint dbt/models dbt/tests
+      - name: Lint Python (ruff)
+        run: ruff check endurance_pipeline tests
       - name: Manifest dbt
         working-directory: 05_endurance_data_platform/dbt
         run: dbt parse --profiles-dir .

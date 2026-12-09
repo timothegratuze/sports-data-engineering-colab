@@ -502,6 +502,8 @@ rpds-py==2026.9.1
     #   -c requirements.lock
     #   jsonschema
     #   referencing
+ruff==0.17.6
+    # via endurance-pipeline
 shellingham==1.5.4
     # via
     #   -c requirements.lock

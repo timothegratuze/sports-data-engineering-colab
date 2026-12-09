@@ -30,6 +30,8 @@ jobs:
           cache-dependency-path: pyproject.toml
       - name: Installer le package et les dépendances de test
         run: pip install -e ".[test]"
+      - name: Lint Python (ruff)
+        run: ruff check src tests 02_multisource_training_wellness_sql
       - name: pytest
         run: pytest -v
 

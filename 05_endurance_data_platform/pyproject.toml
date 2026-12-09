@@ -24,6 +24,7 @@ dependencies = [
 dev = [
     "pytest>=8",
     "sqlfluff==4.6.0",
+    "ruff>=0.8",
 ]
 
 [tool.setuptools.packages.find]
@@ -36,3 +37,7 @@ code_location_name = "endurance"
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 markers = ["integration: exécute le pipeline complet (ingestion + dbt build), ~30 s"]
+
+[tool.ruff]
+extend = "../pyproject.toml"
+target-version = "py311"
