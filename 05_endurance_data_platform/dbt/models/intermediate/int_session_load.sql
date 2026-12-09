@@ -30,6 +30,7 @@ heart_rate_reserve as (
 )
 
 select
+    activity_sk,
     activity_id,
     activity_ts,
     activity_date,

@@ -1,0 +1,5 @@
+# Entrée du lockfile de développement et de CI (exécution + pytest, sqlfluff) :
+#   uv pip compile requirements-dev.in --universal --python-version 3.12 --no-emit-package sportsde --no-emit-package endurance-pipeline -o requirements-dev.lock
+-c requirements.lock
+-e ..
+-e .[dev]

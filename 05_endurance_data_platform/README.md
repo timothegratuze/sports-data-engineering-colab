@@ -39,15 +39,16 @@ Automatisation Dagster : job `endurance_pipeline`, planification quotidienne à 
 - **DuckDB plutôt qu'un Postgres** : volumétrie d'un athlète (quelques milliers de lignes par an), moteur analytique embarqué, aucun serveur à opérer. Le même SQL tourne en local, en CI et dans Docker.
 - **Ingestion en instantanés idempotents** : un export Strava ou un cache COROS contient tout l'historique. Chaque run remplace les lignes de sa source dans une transaction et archive l'instantané en Parquet (`landing/<entité>/source=…/ingested_at=…/`), ce qui permet de rejouer ou d'auditer n'importe quel chargement.
 - **Python pour l'extraction, dbt pour la logique métier** : Python ne fait que projeter les exports sur un contrat de colonnes (dates françaises, virgules décimales, schéma COROS). Dédoublonnage, bornes physiologiques, mapping des sports et calculs sont en SQL versionné, documenté et testé.
-- **`fct_activities` incrémental** (`delete+insert` sur `activity_id`) : seuls les instantanés plus récents que le dernier chargé sont fusionnés.
+- **`fct_activities` incrémental** (`delete+insert` sur `activity_sk`, hash de la source et de l'identifiant) : seuls les instantanés plus récents que le dernier chargé sont fusionnés, puis un post-hook purge les séances qui ont disparu de l'amont (séance supprimée d'un nouvel export). Avec des exports complets, chaque nouvel instantané re-fusionne toute sa source : le gain réel viendra d'une source qui ne livre que les nouvelles séances (API Strava).
 - **PMC en SQL récursif** : CTL et ATL sont des moyennes exponentielles calculées jour après jour (`WITH RECURSIVE`). Le résultat est identique, à 0,0 près, à celui du notebook 04 sur les mêmes données.
 - **Tests à plusieurs niveaux** :
   - contrat des tables `raw` vérifié par des asset checks Python bloquants ;
-  - 54 tests de données dbt : unicité, non-nullité, valeurs acceptées, intégrité référentielle, bornes, absence de *fan-out*, cohérence TSB = CTL − ATL de la veille ;
-  - 2 tests unitaires dbt (logique TRIMP, nettoyage) ;
+  - 59 tests de données dbt : unicité, non-nullité, valeurs acceptées, intégrité référentielle, bornes, absence de *fan-out*, cohérence TSB = CTL − ATL de la veille ;
+  - 3 tests unitaires dbt (logique TRIMP, nettoyage et dédoublonnage par source, FC du jour pondérée par la durée) ;
   - pytest sur l'ingestion, les Definitions Dagster, le sensor, et un test d'intégration qui exécute le job complet.
 
   Le test unitaire TRIMP a révélé un piège DuckDB : `greatest(NULL, 0.10)` renvoie `0.10`. Sans correction, une séance sans fréquence cardiaque aurait reçu un faux TRIMP au lieu du repli prévu.
+- **Builds reproductibles** : toutes les dépendances Python, transitives comprises, sont figées par `uv pip compile` dans `requirements.lock` (image Docker) et `requirements-dev.lock` (CI, développement). Les commandes de régénération sont en tête des fichiers `requirements*.in`.
 - **Dashboard découplé du warehouse** : DuckDB n'accepte qu'un processus écrivain. Le dashboard lit un export dédié, et les runs Dagster sont sérialisés (`max_concurrent_runs: 1`).
 - **Vie privée** : `data/` n'est jamais versionné. La CI et le site public tournent uniquement en mode démo, et un garde-fou de la CI vérifie que les marts publiés ne contiennent que des données démo. Le cache COROS est monté en lecture seule et ouvert en `mode=ro`.
 
@@ -72,7 +73,8 @@ Copier `.env.example` en `.env` pour changer de source :
 ```bash
 cd 05_endurance_data_platform
 python -m venv .venv && source .venv/bin/activate     # Windows : .venv\Scripts\activate
-pip install -e .. -e ".[dev]"
+pip install -r requirements-dev.lock                  # versions figées, identiques à la CI
+pip install --no-deps -e .. -e .
 
 dagster dev -m endurance_pipeline.definitions        # UI : http://localhost:3000
 
@@ -95,7 +97,7 @@ cd ../dashboard && npm ci && npm run sources && npm run dev   # dashboard local
 ├── dashboard/               Projet Evidence (sources SQL, pages)
 ├── tests/                   pytest (ingestion, Definitions, sensor, intégration)
 ├── docker/                  Configuration Dagster des conteneurs (instance, workspace)
-├── Dockerfile, docker-compose.yml, .env.example
+├── Dockerfile, docker-compose.yml, .env.example, requirements*.lock
 └── dagster_home/            Instance Dagster locale (dagster dev)
 ```
 

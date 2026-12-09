@@ -16,18 +16,20 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 
-# 1. Dépendances (couche mise en cache tant que les pyproject ne changent pas)
+# 1. Dépendances figées par le lockfile (couche mise en cache tant que requirements.lock ne change pas) :
+#    le build donne la même image aujourd'hui et dans six mois.
+COPY 05_endurance_data_platform/requirements.lock ./platform/requirements.lock
+RUN pip install -r platform/requirements.lock
+
+# 2. sportsde, code du pipeline et projet dbt, sans nouvelle résolution de dépendances ;
+#    manifest dbt généré au build (pas de dbt parse au démarrage)
 COPY pyproject.toml README.md ./
 COPY src ./src
 COPY 05_endurance_data_platform/pyproject.toml ./platform/pyproject.toml
-RUN mkdir -p platform/endurance_pipeline \
-    && touch platform/endurance_pipeline/__init__.py \
-    && pip install . ./platform
-
-# 2. Code du pipeline et projet dbt ; manifest dbt généré au build (pas de dbt parse au démarrage)
 COPY 05_endurance_data_platform/endurance_pipeline ./platform/endurance_pipeline
 COPY 05_endurance_data_platform/dbt ./platform/dbt
-RUN pip install --no-deps ./platform \
+RUN pip install --no-deps . ./platform \
+    && pip check \
     && cd platform/dbt && dbt parse --profiles-dir . && rm -rf logs
 
 COPY 05_endurance_data_platform/docker/dagster.yaml ${DAGSTER_HOME}/dagster.yaml

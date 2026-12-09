@@ -10,10 +10,13 @@ models:
         data_tests: [not_null]
 
   - name: fct_activities
-    description: Séances d'entraînement avec leur charge (grain activité). Modèle incrémental (delete+insert).
+    description: Séances d'entraînement avec leur charge (grain séance et source). Modèle incrémental (delete+insert),
+      purgé des séances disparues de l'amont.
     columns:
-      - name: activity_id
+      - name: activity_sk
         data_tests: [unique, not_null]
+      - name: activity_id
+        data_tests: [not_null]
       - name: activity_date
         data_tests:
           - not_null
@@ -86,7 +89,33 @@ models:
     columns:
       - name: iso_week
         data_tests: [unique, not_null]
+      - name: week_start
+        description: Lundi de la semaine ISO, y compris pour une première semaine incomplète.
+        data_tests: [unique, not_null]
       - name: days_in_week
         data_tests:
           - value_between:
               arguments: {min_value: 1, max_value: 7}
+
+unit_tests:
+  - name: mart_athlete_daily_fc_ponderee_par_duree
+    description: >
+      Un jour à deux séances (20 min à 150 bpm, 3 h à 120 bpm) : la FC du jour pèse chaque séance
+      par sa durée (123 bpm) au lieu d'une moyenne simple (135 bpm) ; une séance sans FC est ignorée.
+    model: mart_athlete_daily
+    given:
+      - input: ref('dim_date')
+        rows:
+          - {date_day: "2026-03-01", week_start: "2026-02-23"}
+      - input: ref('fct_activities')
+        rows:
+          - {activity_date: "2026-03-01", sport_type: Running, moving_time_min: 20, avg_hr: 150, km_effort: 4}
+          - {activity_date: "2026-03-01", sport_type: Cycling, moving_time_min: 180, avg_hr: 120, km_effort: 30}
+          - {activity_date: "2026-03-01", sport_type: Other, moving_time_min: 60, avg_hr: null, km_effort: 2}
+      - input: ref('fct_daily_training_load')
+        rows: []
+      - input: ref('fct_wellness_daily')
+        rows: []
+    expect:
+      rows:
+        - {date_day: "2026-03-01", sessions: 3, workout_avg_hr: 123}

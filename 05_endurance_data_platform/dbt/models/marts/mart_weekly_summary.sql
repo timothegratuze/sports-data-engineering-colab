@@ -17,7 +17,7 @@ weekly as (
 
     select
         iso_week,
-        min(date_day) as week_start,
+        week_start,
         count(*) as days_in_week,
         sum(sessions) as sessions,
         round(sum(moving_time_min) / 60.0, 1) as hours,
@@ -31,7 +31,7 @@ weekly as (
         arg_max(ctl, date_day) as end_of_week_ctl,
         arg_max(tsb, date_day) as end_of_week_tsb
     from {{ ref('mart_athlete_daily') }}
-    group by iso_week
+    group by iso_week, week_start
 
 )
 

@@ -1,4 +1,5 @@
--- Activités typées, dédoublonnées et classées par sport (grain : une ligne par activity_id).
+-- Activités typées, dédoublonnées et classées par sport
+-- (grain : une séance par source ; clé activity_sk = hash de source_system et activity_id).
 
 with source as (
 
@@ -33,13 +34,14 @@ deduplicated as (
     select *
     from typed
     qualify row_number() over (
-        partition by activity_id
+        partition by source_system, activity_id
         order by _ingested_at desc, _row_number asc
     ) = 1
 
 )
 
 select
+    md5(d.source_system || ':' || d.activity_id) as activity_sk,
     d.activity_id,
     d.activity_ts,
     cast(d.activity_ts as date) as activity_date,

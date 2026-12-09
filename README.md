@@ -119,7 +119,7 @@ Les notebooks sont committés **avec leurs sorties** (exécution en mode démo) 
 
 - **Problème** : passer du notebook à un pipeline de production qui ingère les vraies sources (cache COROS, export Strava), se rejoue sans effet de bord, se teste et se déploie.
 - **Choix** : ingestion Python idempotente au contrat de colonnes, avec archive Parquet de chaque instantané ; transformations dbt (seed de référence, `fct_activities` incrémental, PMC récursif, mart quotidien sans *fan-out*) ; tests dbt remontés en asset checks Dagster bloquants ; job, planification quotidienne et sensor de dépôt d'export ; image Docker ; CI qui lint le SQL, teste, exécute le pipeline, construit l'image et publie le dashboard Evidence et la documentation dbt sur GitHub Pages.
-- **Résultat (démo)** : 66 nœuds dbt au vert (modèles, 54 tests de données, 2 tests unitaires), 51 asset checks évalués par run, PMC identique au notebook 04 sur les mêmes données. Le test unitaire TRIMP a révélé un piège DuckDB (`greatest(NULL, x)` renvoie `x`), corrigé.
+- **Résultat (démo)** : 72 nœuds dbt au vert (modèles, 59 tests de données, 3 tests unitaires), 57 asset checks évalués par run, PMC identique au notebook 04 sur les mêmes données. Le test unitaire TRIMP a révélé un piège DuckDB (`greatest(NULL, x)` renvoie `x`), corrigé.
 
 ---
 

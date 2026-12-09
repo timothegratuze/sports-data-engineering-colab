@@ -4,7 +4,7 @@ models:
   - name: int_session_load
     description: Charge d'entraînement de chaque séance (TRIMP ou repli km-effort), base du PMC.
     columns:
-      - name: activity_id
+      - name: activity_sk
         data_tests: [unique, not_null]
       - name: session_load
         data_tests:

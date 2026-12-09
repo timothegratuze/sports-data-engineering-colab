@@ -7,7 +7,7 @@ with recursive daily_load as (
 
     select
         d.date_day,
-        count(a.activity_id) as sessions,
+        count(a.activity_sk) as sessions,
         cast(coalesce(sum(a.session_load), 0) as double) as daily_load
     from {{ ref('dim_date') }} as d
     left join {{ ref('fct_activities') }} as a

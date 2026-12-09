@@ -1,17 +1,26 @@
--- Table de faits des séances (grain : une ligne par activité).
+-- Table de faits des séances (grain : une ligne par séance et par source, clé activity_sk).
 -- Incrémentale : seules les lignes d'un instantané plus récent que le dernier chargé sont fusionnées
--- (delete+insert sur activity_id), sans reconstruire tout l'historique.
+-- (delete+insert sur activity_sk). Le post-hook purge ensuite les séances qui ont disparu de l'amont
+-- (séance supprimée d'un nouvel export) : sans lui, elles resteraient comptées dans la charge et le PMC.
 
 {{
     config(
         materialized='incremental',
-        unique_key='activity_id',
+        unique_key='activity_sk',
         incremental_strategy='delete+insert',
-        on_schema_change='append_new_columns'
+        on_schema_change='append_new_columns',
+        post_hook="
+            delete from {{ this }} as t
+            where not exists (
+                select 1 from {{ ref('int_session_load') }} as s
+                where s.activity_sk = t.activity_sk
+            )
+        "
     )
 }}
 
 select
+    s.activity_sk,
     s.activity_id,
     s.activity_ts,
     s.activity_date,

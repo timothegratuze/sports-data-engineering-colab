@@ -11,7 +11,9 @@ with daily_activities as (
         sum(elevation_gain_m) as elevation_gain_m,
         sum(moving_time_min) as moving_time_min,
         sum(km_effort) as km_effort,
-        avg(avg_hr) as workout_avg_hr,
+        -- FC moyenne pondérée par la durée : 3 h de vélo pèsent plus qu'un footing de 20 min
+        sum(avg_hr * moving_time_min)
+        / nullif(sum(case when avg_hr is not null then moving_time_min end), 0) as workout_avg_hr,
         string_agg(distinct sport_type, ', ' order by sport_type) as sports
     from {{ ref('fct_activities') }}
     group by activity_date
