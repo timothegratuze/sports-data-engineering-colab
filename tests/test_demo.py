@@ -7,6 +7,7 @@ from sportsde.demo import (
     generate_demo_platform_sources,
     generate_demo_sources,
 )
+from sportsde.strava import parse_strava_date
 
 
 @pytest.fixture(scope="module")
@@ -22,6 +23,30 @@ def test_generate_demo_sources_deterministe(tmp_path):
     a2, w2 = generate_demo_sources(tmp_path / "y", seed=7)
     assert a1.read_bytes() == a2.read_bytes()
     assert w1.read_bytes() == w2.read_bytes()
+
+
+def test_generate_demo_sources_horaires_varies(tmp_path):
+    act_path, _ = generate_demo_sources(tmp_path, seed=42)
+    df = pd.read_csv(act_path)
+    hours = parse_strava_date(df["Date de l'activité"]).dt.hour
+    assert (hours < 12).any()
+    assert ((hours >= 12) & (hours < 18)).any()
+    assert ((hours >= 18) & (hours < 20)).any()
+    assert (hours >= 20).any()
+
+
+def test_generate_demo_sources_inclut_musculation(tmp_path):
+    act_path, _ = generate_demo_sources(tmp_path, seed=42)
+    df = pd.read_csv(act_path)
+    muscu = df[df["Type d'activité"] == "Musculation"]
+    assert not muscu.empty
+    assert (muscu["Distance"] == "0,00").all()
+    assert (muscu["Durée de déplacement"] >= 1800).all()
+    # Le piège Bronze ("Fausse manip" en course à 0 km et 45 s) reste présent
+    piege = df[df["Nom de l'activité"] == "Fausse manip"]
+    assert len(piege) == 1
+    assert piege.iloc[0]["Distance"] == "0,00"
+    assert piege.iloc[0]["Durée de déplacement"] == 45
 
 
 def test_activites_2_ans_contiennent_les_defauts_prevus(tmp_path):

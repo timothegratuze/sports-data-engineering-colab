@@ -24,9 +24,15 @@ COROS_SPORT_TO_STRAVA_TYPE: dict[int, str] = {
     104: "Hike",
     200: "Ride",
     201: "Virtual Ride",
+    202: "E-Bike Ride",
     203: "Gravel Ride",
     204: "Mountain Bike Ride",
+    300: "Swim",
+    301: "Swim",
+    400: "Strength",
+    1006: "Padel",
     9807: "Ride",
+    9904: "Squash",
 }
 
 ACTIVITY_COLUMNS = [
@@ -39,8 +45,20 @@ ACTIVITY_COLUMNS = [
     "Distance",
     "Elevation Gain",
     "Average Heart Rate",
+    "Training Load",
 ]
-WELLNESS_COLUMNS = ["date", "sleep_hours", "deep_sleep_min", "hrv_ms", "resting_hr", "sleep_score"]
+WELLNESS_COLUMNS = [
+    "date",
+    "sleep_hours",
+    "deep_sleep_min",
+    "hrv_ms",
+    "resting_hr",
+    "sleep_score",
+    "rem_sleep_min",
+    "light_sleep_min",
+    "awake_min",
+    "sleep_avg_hr",
+]
 
 
 def parse_coros_date_key(raw_date: str | None) -> str | None:
@@ -118,6 +136,7 @@ def read_coros_activities(db_path: Path = DEFAULT_COROS_DB) -> pd.DataFrame:
         dur_s = payload.get("duration_seconds")
         elev = payload.get("elevation_gain")
         avg_hr = payload.get("avg_hr")
+        training_load = payload.get("training_load")
         sport_label = map_sport_type(payload.get("sport_type"), payload.get("sport_name"))
         name = (payload.get("name") or sport_label or "Séance COROS").strip()
         out.append([
@@ -130,6 +149,7 @@ def read_coros_activities(db_path: Path = DEFAULT_COROS_DB) -> pd.DataFrame:
             dist_km,
             elev if elev is not None else 0,
             avg_hr if avg_hr is not None and avg_hr > 0 else "",
+            training_load if training_load is not None and training_load > 0 else "",
         ])
     return pd.DataFrame(out, columns=ACTIVITY_COLUMNS, dtype=object)
 
@@ -163,9 +183,13 @@ def read_coros_wellness(db_path: Path = DEFAULT_COROS_DB) -> pd.DataFrame:
         total_min = sleep.get("total_duration_minutes")
         sleep_hours = round(total_min / 60.0, 2) if total_min is not None and total_min > 0 else ""
         deep_min = phases.get("deep_minutes")
+        rem_min = phases.get("rem_minutes")
+        light_min = phases.get("light_minutes")
+        awake_min = phases.get("awake_minutes")
         hrv_val = daily.get("avg_sleep_hrv")
         rhr = daily.get("test_rhr") if daily.get("test_rhr") is not None else daily.get("rhr")
         score = sleep.get("quality_score")
+        sleep_avg_hr = sleep.get("avg_hr")
 
         out.append([
             d,
@@ -174,5 +198,9 @@ def read_coros_wellness(db_path: Path = DEFAULT_COROS_DB) -> pd.DataFrame:
             hrv_val if hrv_val is not None and hrv_val > 0 else "",
             rhr if rhr is not None and rhr > 0 else "",
             score if score is not None and score > 0 else "",
+            rem_min if rem_min is not None else "",
+            light_min if light_min is not None else "",
+            awake_min if awake_min is not None else "",
+            sleep_avg_hr if sleep_avg_hr is not None and sleep_avg_hr > 0 else "",
         ])
     return pd.DataFrame(out, columns=WELLNESS_COLUMNS, dtype=object)

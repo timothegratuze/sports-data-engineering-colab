@@ -34,6 +34,14 @@ CYCLING_TYPES = {
     "vélo", "ride", "virtual ride", "vélo virtuel",
     "gravel ride", "mountain bike ride", "vtt", "cycling",
 }
+DETAILED_CYCLING_TYPES = CYCLING_TYPES | {"e-bike ride", "vélo électrique", "sport 202"}
+STRENGTH_TYPES = {"strength", "weight training", "musculation", "entraînement aux poids", "workout", "gym"}
+SWIMMING_TYPES = {"swim", "swimming", "natation", "sport 300", "sport 301"}
+HIKING_TYPES = {"hike", "hiking", "randonnée", "walk", "marche"}
+RACKET_TYPES = {"padel", "squash", "tennis", "badminton", "sport 1006", "sport 9904"}
+CARDIO_TYPES = {"cardio", "hiit", "rowing", "aviron", "elliptical"}
+
+NO_DISTANCE_SPORTS: frozenset[str] = frozenset({"Strength", "Cardio", "Racket", "Other"})
 
 
 def parse_strava_date(series: pd.Series) -> pd.Series:
@@ -83,3 +91,45 @@ def normalize_sport(raw_type: str | float | None, activity_name: str | float | N
     if t in CYCLING_TYPES:
         return "Cycling"
     return "Other"
+
+
+def normalize_sport_detailed(raw_type: str | float | None, activity_name: str | float | None = "") -> str:
+    """Normalise le type d'activité en 9 catégories détaillées (incluant sports indoor et sans distance)."""
+    t = str(raw_type).strip().lower() if pd.notna(raw_type) else ""
+    name = str(activity_name).strip().lower() if pd.notna(activity_name) else ""
+
+    if t in TRAIL_TYPES:
+        return "Trail"
+    if t in RUN_TYPES:
+        return "Trail" if "trail" in name else "Running"
+    if t in DETAILED_CYCLING_TYPES:
+        return "Cycling"
+    if t in STRENGTH_TYPES or "muscu" in name:
+        return "Strength"
+    if t in SWIMMING_TYPES or any(k in name for k in ("natation", "piscine")):
+        return "Swimming"
+    if t in HIKING_TYPES:
+        return "Hiking"
+    if t in RACKET_TYPES or any(k in name for k in ("padel", "squash", "tennis")):
+        return "Racket"
+    if t in CARDIO_TYPES:
+        return "Cardio"
+    return "Other"
+
+
+def compute_session_load(
+    moving_time_min: pd.Series,
+    avg_hr: pd.Series,
+    km_effort: pd.Series,
+    hr_rest: float = 50.0,
+    hr_max: float = 190.0,
+) -> pd.Series:
+    """Calcule la charge TRIMP normalisée (Banister) avec repli sur km_effort ou durée si FC absente."""
+    dur = pd.to_numeric(moving_time_min, errors="coerce").fillna(0.0)
+    hr = pd.to_numeric(avg_hr, errors="coerce")
+    km_eff = pd.to_numeric(km_effort, errors="coerce").fillna(0.0)
+
+    hrr = ((hr - hr_rest) / max(hr_max - hr_rest, 40.0)).clip(lower=0.10, upper=1.05)
+    trimp = dur * hrr * 0.64 * np.exp(1.92 * hrr) / 2.2
+    fallback = pd.Series(np.where(km_eff > 0, km_eff * 3.5, dur * 0.35), index=dur.index).clip(lower=5.0, upper=400.0)
+    return trimp.combine_first(fallback).round(1)

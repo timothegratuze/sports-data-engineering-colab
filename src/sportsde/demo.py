@@ -35,18 +35,33 @@ def generate_demo_sources(work_dir: Path, n_days: int = 180, seed: int = 42) -> 
         elif i in double_indices:
             daily_plans.append(["Cycling", "Running"])
         else:
-            daily_plans.append([str(rng.choice(["Running", "Trail", "Cycling"], p=[0.48, 0.24, 0.28]))])
+            daily_plans.append([str(rng.choice(["Running", "Trail", "Cycling", "Strength"], p=[0.42, 0.20, 0.23, 0.15]))])
 
     # 2) Génération des nuits (wellness) en tenant compte de la charge de la veille (J-1)
     # On estime d'abord la charge de chaque jour pour injecter une corrélation physiologique propre
     act_rows = []
     daily_effort = np.zeros(n_days)
+    daily_last_hour = np.full(n_days, np.nan)
     act_id_counter = 31000000000
 
     for i, day in enumerate(days):
         for slot_idx, sport in enumerate(daily_plans[i]):
-            hour = 7 if slot_idx == 0 else 18
-            ts = day + pd.Timedelta(hours=hour, minutes=int(rng.integers(0, 45)))
+            if len(daily_plans[i]) >= 2:
+                hour = int(rng.choice([7, 8])) if slot_idx == 0 else int(rng.choice([18, 19, 20]))
+            else:
+                slot_band = str(rng.choice(["morning", "afternoon", "evening", "late"], p=[0.35, 0.25, 0.25, 0.15]))
+                if slot_band == "morning":
+                    hour = int(rng.integers(7, 11))
+                elif slot_band == "afternoon":
+                    hour = int(rng.integers(12, 17))
+                elif slot_band == "evening":
+                    hour = int(rng.integers(18, 20))
+                else:
+                    hour = int(rng.integers(20, 22))
+            minute = int(rng.integers(0, 45))
+            ts = day + pd.Timedelta(hours=hour, minutes=minute)
+            hour_dec = hour + minute / 60.0
+            daily_last_hour[i] = hour_dec if np.isnan(daily_last_hour[i]) else max(daily_last_hour[i], hour_dec)
             date_str = f"{ts.day} {FRENCH_MONTHS_SHORT[ts.month - 1]} {ts.year}, {ts.strftime('%H:%M:%S')}"
 
             if sport == "Running":
@@ -63,13 +78,20 @@ def generate_demo_sources(work_dir: Path, n_days: int = 180, seed: int = 42) -> 
                 base_hr = float(rng.uniform(144, 170))
                 raw_sport = "Trail"
                 name = str(rng.choice(["Trail forêt", "Crêtes", "Sortie D+"]))
-            else:
+            elif sport == "Cycling":
                 dist_km = float(np.round(rng.uniform(25.0, 90.0), 2))
                 elev_m = float(np.round(dist_km * rng.uniform(7, 18), 1))
                 moving_s = int((dist_km / rng.uniform(23.0, 31.0)) * 3600)
                 base_hr = float(rng.uniform(128, 158))
                 raw_sport = "Vélo"
                 name = str(rng.choice(["Vélo route", "Boucle récup", "Sortie longue vélo"]))
+            else:
+                dist_km = 0.0
+                elev_m = 0.0
+                moving_s = int(rng.uniform(45, 65) * 60)
+                base_hr = float(rng.uniform(102, 120))
+                raw_sport = "Musculation"
+                name = str(rng.choice(["Musculation", "Renfo bas du corps", "Renfo haut du corps"]))
 
             km_eff = dist_km + elev_m / 100.0
             daily_effort[i] += km_eff
@@ -95,21 +117,36 @@ def generate_demo_sources(work_dir: Path, n_days: int = 180, seed: int = 42) -> 
 
     for i, day in enumerate(days):
         prev_effort = daily_effort[i - 1] if i > 0 else 0.0
-        sleep_h = float(np.round(np.clip(rng.normal(7.35, 0.75), 5.1, 9.4), 2))
+        prev_last_hour = daily_last_hour[i - 1] if i > 0 else np.nan
+        sleep_penalty = 0.0
+        late_hrv_penalty = 0.0
+        late_rhr_bump = 0.0
+        deep_ratio_penalty = 0.0
+        if not np.isnan(prev_last_hour):
+            if prev_last_hour >= 20.0:
+                sleep_penalty = float(rng.uniform(0.35, 0.70))
+                late_hrv_penalty = float(rng.uniform(3.0, 6.0))
+                late_rhr_bump = float(rng.uniform(1.0, 2.0))
+                deep_ratio_penalty = 0.03
+            elif prev_last_hour >= 18.0:
+                sleep_penalty = float(rng.uniform(0.10, 0.25))
+                late_hrv_penalty = float(rng.uniform(1.0, 3.0))
+
+        sleep_h = float(np.round(np.clip(rng.normal(7.35, 0.75) - sleep_penalty, 5.1, 9.4), 2))
         sleep_by_day[i] = sleep_h
 
         if i in missing_nights:
             continue
 
         # Impact physiologique de la charge J-1 sur la HRV et la FC de repos
-        hrv_penalty = 0.0
-        rhr_bump = 0.0
+        hrv_penalty = late_hrv_penalty
+        rhr_bump = late_rhr_bump
         if prev_effort >= 25:
-            hrv_penalty = float(rng.uniform(8.0, 15.0))
-            rhr_bump = float(rng.uniform(2.5, 5.0))
+            hrv_penalty += float(rng.uniform(8.0, 15.0))
+            rhr_bump += float(rng.uniform(2.5, 5.0))
         elif prev_effort >= 15:
-            hrv_penalty = float(rng.uniform(3.0, 7.0))
-            rhr_bump = float(rng.uniform(1.0, 2.5))
+            hrv_penalty += float(rng.uniform(3.0, 7.0))
+            rhr_bump += float(rng.uniform(1.0, 2.5))
 
         if sleep_h < 6.5:
             hrv_penalty += 5.0
@@ -117,8 +154,16 @@ def generate_demo_sources(work_dir: Path, n_days: int = 180, seed: int = 42) -> 
 
         hrv_ms = float(np.round(np.clip(rng.normal(68.0, 6.0) - hrv_penalty, 30.0, 110.0), 1))
         resting_hr = float(np.round(np.clip(rng.normal(48.0, 2.5) + rhr_bump, 38.0, 72.0), 0))
-        deep_min = int(np.clip(sleep_h * 60 * rng.uniform(0.16, 0.24), 35, 160))
+        deep_min = int(
+            np.clip(sleep_h * 60 * rng.uniform(0.16 - deep_ratio_penalty, 0.24 - deep_ratio_penalty), 35, 160)
+        )
         sleep_score = int(np.clip((sleep_h / 8.0) * 85 + rng.normal(0, 6), 45, 98))
+        rem_min = int(
+            np.clip(sleep_h * 60 * rng.uniform(0.18 - deep_ratio_penalty, 0.26 - deep_ratio_penalty), 40, 180)
+        )
+        awake_min = int(rng.integers(10, 36))
+        light_min = max(30, int(round(sleep_h * 60)) - deep_min - rem_min)
+        sleep_avg_hr = float(round(resting_hr + float(rng.integers(1, 5)), 0))
 
         wellness_rows.append([
             day.strftime("%Y-%m-%d"),
@@ -127,6 +172,10 @@ def generate_demo_sources(work_dir: Path, n_days: int = 180, seed: int = 42) -> 
             hrv_ms,
             resting_hr,
             sleep_score,
+            rem_min,
+            light_min,
+            awake_min,
+            sleep_avg_hr,
         ])
 
     # Répercuter une légère dérive cardiaque (+6 à +9 bpm) les jours de petit sommeil (< 6.5h)
@@ -154,15 +203,18 @@ def generate_demo_sources(work_dir: Path, n_days: int = 180, seed: int = 42) -> 
 
     # Pièges Bronze dans wellness : 2 doublons de date + 2 valeurs aberrantes
     wellness_rows.extend([wellness_rows[10], wellness_rows[40]])
-    wellness_rows.append(["2026-08-12", 19.5, 90, 64.0, 49, 85])   # 19.5h de sommeil -> aberrant
-    wellness_rows.append(["2026-09-03", 7.2, 85, -5.0, 50, 78])     # HRV négative -> aberrant
+    wellness_rows.append(["2026-08-12", 19.5, 90, 64.0, 49, 85, 110, 260, 20, 51])   # 19.5h de sommeil -> aberrant
+    wellness_rows.append(["2026-09-03", 7.2, 85, -5.0, 50, 78, 95, 252, 18, 52])     # HRV négative -> aberrant
 
     act_headers = [
         "ID de l'activité", "Date de l'activité", "Nom de l'activité", "Type d'activité",
         "Temps écoulé", "Distance", "Durée de déplacement", "Distance", "Dénivelé positif",
         "Fréquence cardiaque moyenne",
     ]
-    well_headers = ["date", "sleep_hours", "deep_sleep_min", "hrv_ms", "resting_hr", "sleep_score"]
+    well_headers = [
+        "date", "sleep_hours", "deep_sleep_min", "hrv_ms", "resting_hr", "sleep_score",
+        "rem_sleep_min", "light_sleep_min", "awake_min", "sleep_avg_hr",
+    ]
 
     act_path = work_dir / "bronze_activities.csv"
     well_path = work_dir / "bronze_wellness.csv"

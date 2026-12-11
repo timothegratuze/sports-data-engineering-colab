@@ -28,7 +28,7 @@ def coros_db(tmp_path):
             ("a1", "20260301", json.dumps({
                 "activity_id": "a1", "start_time": "20260301073000", "name": "Footing",
                 "sport_type": 100, "distance_meters": 10250, "duration_seconds": 3300,
-                "elevation_gain": 85, "avg_hr": 148,
+                "elevation_gain": 85, "avg_hr": 148, "training_load": 82,
             })),
             ("a2", "20260302", json.dumps({
                 "sport_type": 9999, "sport_name": "Gravel bike", "distance_meters": None,
@@ -45,7 +45,15 @@ def coros_db(tmp_path):
     )
     con.execute(
         "INSERT INTO sleep_records VALUES (?, ?)",
-        ("20260301", json.dumps({"total_duration_minutes": 450, "phases": {"deep_minutes": 92}, "quality_score": 81})),
+        (
+            "20260301",
+            json.dumps({
+                "total_duration_minutes": 450,
+                "phases": {"deep_minutes": 92, "rem_minutes": 105, "light_minutes": 230, "awake_minutes": 23},
+                "avg_hr": 48,
+                "quality_score": 81,
+            }),
+        ),
     )
     con.commit()
     con.close()
@@ -72,6 +80,11 @@ class TestHelpers:
         [
             (102, None, "Trail Run"),
             (200, None, "Ride"),
+            (202, None, "E-Bike Ride"),
+            (300, None, "Swim"),
+            (400, None, "Strength"),
+            (1006, None, "Padel"),
+            (9904, None, "Squash"),
             (None, "Trail running", "Trail Run"),
             (None, "Gravel bike", "Ride"),
             (None, "Yoga", "Yoga"),
@@ -94,6 +107,7 @@ class TestReadCorosActivities:
         assert first["Activity Type"] == "Run"
         assert first["Distance"] == 10.25
         assert first["Average Heart Rate"] == 148
+        assert first["Training Load"] == 82
 
     def test_valeurs_manquantes(self, coros_db):
         second = read_coros_activities(coros_db).iloc[1]
@@ -102,6 +116,7 @@ class TestReadCorosActivities:
         assert second["Distance"] == 0.0
         assert second["Moving Time"] == ""
         assert second["Average Heart Rate"] == ""  # FC à 0 = non mesurée
+        assert second["Training Load"] == ""
 
     def test_base_absente(self, tmp_path):
         with pytest.raises(FileNotFoundError, match="coros-mcp"):
@@ -121,12 +136,18 @@ class TestReadCorosWellness:
         assert day1["hrv_ms"] == 64
         assert day1["resting_hr"] == 47
         assert day1["sleep_score"] == 81
+        assert day1["rem_sleep_min"] == 105
+        assert day1["light_sleep_min"] == 230
+        assert day1["awake_min"] == 23
+        assert day1["sleep_avg_hr"] == 48
 
     def test_test_rhr_prioritaire_et_hrv_nulle_ignoree(self, coros_db):
         day2 = read_coros_wellness(coros_db).iloc[1]
         assert day2["resting_hr"] == 49
         assert day2["hrv_ms"] == ""
         assert day2["sleep_hours"] == ""
+        assert day2["rem_sleep_min"] == ""
+        assert day2["sleep_avg_hr"] == ""
 
     def test_lecture_seule(self, coros_db):
         before = coros_db.read_bytes()

@@ -34,7 +34,7 @@ Intégration de **deux sources hétérogènes** au grain différent (séances d'
 4. **SQL (`SQLite`)** :
    - vue Gold `v_daily_athlete_mart` (`LEFT JOIN` + `COALESCE`) ;
    - `CASE WHEN` pour croiser sommeil et fréquence cardiaque à l'effort ;
-   - `LAG()` pour mesurer l'effet de la charge de la veille (J-1) sur la HRV du lendemain (J) ;
+   - `LAG()` pour mesurer l'effet de la charge (TRIMP normalisé / `Training Load` COROS, en J-1 et en cumul glissant 7j), de l'heure et du type d'entraînement de la veille (y compris séances sans distance comme la musculation et journées `Multi-sports`) sur le sommeil et la HRV du lendemain (J), avec contrôle semaine vs week-end ;
    - fenêtres glissantes 7 jours (`ROWS BETWEEN 6 PRECEDING AND CURRENT ROW`) ;
    - alertes fatigue par CTE.
 
@@ -116,8 +116,8 @@ python 02_multisource_training_wellness_sql/export_coros_to_csv.py --out ../data
 ```
 
 Fichiers produits :
-- `activities.csv` (séances, distance, dénivelé, durée, FC moyenne) ;
-- `wellness.csv` (heures de sommeil, sommeil profond, HRV nocturne, FC de repos, score sommeil).
+- `activities.csv` (séances, distance, dénivelé, durée, FC moyenne, `Training Load` optionnel) ;
+- `wellness.csv` (heures de sommeil, sommeil profond, HRV nocturne, FC de repos, score sommeil, et phases détaillées `rem_sleep_min` / `light_sleep_min` / `awake_min` / `sleep_avg_hr` optionnelles).
 
 ### 5. Exécuter le notebook sur ces données
 

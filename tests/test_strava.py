@@ -4,7 +4,9 @@ import pytest
 
 from sportsde.strava import (
     FR_TO_EN_MONTHS,
+    compute_session_load,
     normalize_sport,
+    normalize_sport_detailed,
     parse_strava_date,
     pick_column,
     to_float,
@@ -100,3 +102,55 @@ class TestNormalizeSport:
     def test_valeurs_manquantes(self):
         assert normalize_sport(np.nan, np.nan) == "Other"
         assert normalize_sport("Run", np.nan) == "Running"
+
+
+class TestNormalizeSportDetailed:
+    @pytest.mark.parametrize(
+        ("raw_type", "name", "expected"),
+        [
+            ("Course à pied", "Footing du matin", "Running"),
+            ("Course à pied", "Sortie Trail des crêtes", "Trail"),
+            ("Trail Run", "", "Trail"),
+            ("Vélo", "", "Cycling"),
+            ("Sport 202", "Vélo électrique", "Cycling"),
+            ("Strength", "Musculation", "Strength"),
+            ("Musculation", "", "Strength"),
+            ("Workout", "Muscu soir", "Strength"),
+            ("Swim", "", "Swimming"),
+            ("Sport 300", "Piscine", "Swimming"),
+            ("Hike", "Randonnée", "Hiking"),
+            ("Sport 1006", "Barcelone Padel", "Racket"),
+            ("Sport 9904", "squash", "Racket"),
+            ("Cardio", "Cardio Int.", "Cardio"),
+            ("Yoga", "Mobilité", "Other"),
+        ],
+    )
+    def test_categories_detaillees(self, raw_type, name, expected):
+        assert normalize_sport_detailed(raw_type, name) == expected
+
+    def test_valeurs_manquantes(self):
+        assert normalize_sport_detailed(np.nan, np.nan) == "Other"
+        assert normalize_sport_detailed("Run", np.nan) == "Running"
+
+
+class TestComputeSessionLoad:
+    def test_trimp_avec_fc_et_musculation_sans_distance(self):
+        loads = compute_session_load(
+            moving_time_min=pd.Series([60.0, 60.0, 55.0]),
+            avg_hr=pd.Series([140.0, 165.0, 105.0]),
+            km_effort=pd.Series([12.0, 12.0, 0.0]),
+            hr_rest=50.0,
+            hr_max=190.0,
+        )
+        assert loads.iloc[1] > loads.iloc[0]  # intensité plus élevée -> TRIMP plus élevé
+        assert loads.iloc[2] > 0  # musculation à 0 km garde une charge cardio > 0
+
+    def test_repli_sans_fc(self):
+        loads = compute_session_load(
+            moving_time_min=pd.Series([50.0, 60.0, 10.0]),
+            avg_hr=pd.Series([np.nan, np.nan, np.nan]),
+            km_effort=pd.Series([12.0, 0.0, 0.0]),
+        )
+        assert loads.iloc[0] == 42.0  # 12 * 3.5
+        assert loads.iloc[1] == 21.0  # 60 * 0.35 (repli durée quand km_effort == 0)
+        assert loads.iloc[2] == 5.0   # borné à 5.0 minimum
