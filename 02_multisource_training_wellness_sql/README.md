@@ -36,7 +36,8 @@ Intégration de **deux sources hétérogènes** au grain différent (séances d'
    - `CASE WHEN` pour croiser sommeil et fréquence cardiaque à l'effort ;
    - `LAG()` pour mesurer l'effet de la charge (TRIMP normalisé / `Training Load` COROS, en J-1 et en cumul glissant 7j), de l'heure et du type d'entraînement de la veille (y compris séances sans distance comme la musculation et journées `Multi-sports`) sur le sommeil et la HRV du lendemain (J), avec contrôle semaine vs week-end ;
    - fenêtres glissantes 7 jours (`ROWS BETWEEN 6 PRECEDING AND CURRENT ROW`) ;
-   - alertes fatigue par CTE.
+   - alertes fatigue par CTE ;
+   - matrice de corrélations de Spearman (`J-1 → J`) globale (heatmap) et déclinée par sport.
 
 ## Résultats (mode démo)
 
